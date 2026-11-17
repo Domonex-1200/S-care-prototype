@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "checks": [
+    "V3 to V4 upgrade preserves existing accounts/records and rejects proofless signup",
+    "PostgreSQL Flyway V1/V2/V3/V4 and Hibernate validate passed",
+    "Local SMTP delivery, resend cooldown, single-use verification, signup and login passed",
+    "24 reps / 2 sets / angles: save, retry, conflict, ownership and validation passed",
+    "All four exercises: repetition angles and plank hold ranges stored in PostgreSQL",
+    "Backend AND PostgreSQL restart: login, JWT, full details and idempotency preserved",
+    "Four member exercises: validated mock GPT feedback, consent/revoke/withdraw/ownership checks passed on PostgreSQL",
+    "PostgreSQL AND server restarted: member consent and AI feedback remain readable via authenticated API"
+  ],
+  "externalEmailSent": false,
+  "dockerComposeExecuted": false,
+  "deviceCameraVerified": false,
+  "realTigrisCalled": false
+}

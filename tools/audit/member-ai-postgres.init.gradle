@@ -1,0 +1,18 @@
+allprojects {
+    afterEvaluate { p ->
+        if (p.plugins.hasPlugin('java') && p.name == 'backend') {
+            p.tasks.register('memberAiPostgresTest', Test) {
+                testClassesDirs = p.sourceSets.test.output.classesDirs
+                classpath = p.sourceSets.test.runtimeClasspath
+                useJUnitPlatform()
+                filter { includeTestsMatching('*MemberAiFeedbackIntegrationTests') }
+                doFirst {
+                    if (System.getenv('SCARE_ISOLATED_AI_PG') != 'true')
+                        throw new GradleException('Run only through the isolated PostgreSQL verification harness.')
+                    systemProperty('spring.profiles.active', 'postgresql')
+                }
+                outputs.upToDateWhen { false }
+            }
+        }
+    }
+}

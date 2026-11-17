@@ -1,0 +1,19 @@
+{
+  "baseline": "S-care-main.zip",
+  "inputs": [
+    {
+      "file": "S-care-main.zip",
+      "sha256": "2cf04c8e274d680c223a7d08fd368d656b5fe917699ad1aed5b9554b292525e8"
+    },
+    {
+      "file": "S-care-feature-postgresql-team-migrations.zip",
+      "sha256": "12597eede2b83c56b342a2034dfc130be2609537af41a571a5a6bbd937e0246d"
+    },
+    {
+      "file": "S-care-feature-smtp-email-verification.zip",
+      "sha256": "6abbe2c297d6ace69ce9c461a04a5c1daf8d5000cef88d66c3266df8a2b7a80f"
+    }
+  ],
+  "preservedMainAnalyzers": true,
+  "originalPostgresqlMigrationsUnchanged": true
+}

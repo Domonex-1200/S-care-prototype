@@ -1,0 +1,16 @@
+allprojects {
+    afterEvaluate { p ->
+        if (p.plugins.hasPlugin('java') && p.name == 'backend') {
+            p.sourceSets.test.java.srcDir(new File(p.rootDir, '../tools/audit/backend-tests'))
+            p.tasks.register('businessAudit', Test) {
+                testClassesDirs = p.sourceSets.test.output.classesDirs
+                classpath = p.sourceSets.test.runtimeClasspath
+                useJUnitPlatform()
+                filter { includeTestsMatching('*BusinessAuditProbeTests') }
+                systemProperty('spring.profiles.active', 'h2')
+                reports.junitXml.outputLocation.set(p.layout.buildDirectory.dir('test-results/businessAudit'))
+                reports.html.outputLocation.set(p.layout.buildDirectory.dir('reports/tests/businessAudit'))
+            }
+        }
+    }
+}

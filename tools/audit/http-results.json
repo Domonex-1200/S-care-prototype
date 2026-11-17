@@ -1,0 +1,32 @@
+{
+  "findings": [
+    {
+      "id": "OTP_ATTEMPTS",
+      "observation": "20 incorrect attempts did not lock verification; correct code still accepted"
+    },
+    {
+      "id": "SIGNUP_PROOF",
+      "observation": "Signup succeeds from an independent request with only verified email and chosen password, without verification proof"
+    },
+    {
+      "id": "PROFILE_DOMAIN",
+      "observation": "Negative height/weight and future birth date saved and returned by profile API"
+    },
+    {
+      "id": "GOAL_LIMIT",
+      "observation": "100 measured sets accepted; 101 rejected with 400 although both Android setup forms allow 101"
+    },
+    {
+      "id": "STATS_OVERFLOW",
+      "observation": "Two accepted Long.MAX_VALUE durations make monthly summary return HTTP 500"
+    }
+  ],
+  "normalChecks": [
+    "Empty PostgreSQL migrations V1/V2 and application startup passed",
+    "Detailed record save/read, idempotency, ownership and missing-auth behavior passed",
+    "Five concurrent routine starts allow exactly one active execution; active routine deletion blocked",
+    "Expired JWT rejected, refresh rotates once, withdrawn account denied"
+  ],
+  "externalEmailSent": false,
+  "productionDataTouched": false
+}

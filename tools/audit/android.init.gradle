@@ -1,0 +1,12 @@
+allprojects {
+    afterEvaluate { p ->
+        if (p.plugins.hasPlugin('com.android.application')) {
+            p.android.sourceSets.getByName('test').java.srcDir(new File(p.rootDir, '../tools/audit/android-tests'))
+            p.tasks.configureEach { candidate ->
+                if (candidate.name == 'compileDebugUnitTestKotlin') {
+                    candidate.source(p.fileTree(new File(p.rootDir, '../tools/audit/android-tests')) { include '**/*.kt' })
+                }
+            }
+        }
+    }
+}

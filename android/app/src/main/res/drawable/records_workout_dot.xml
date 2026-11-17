@@ -1,0 +1,4 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="4dp" android:height="4dp" android:viewportWidth="4" android:viewportHeight="4">
+    <!-- Lossless VectorDrawable conversion of the Figma 4x4 SVG circle in res/raw. -->
+    <path android:fillColor="#C5F15B" android:pathData="M0,2a2,2 0,1 0,4 0a2,2 0,1 0,-4 0" />
+</vector>

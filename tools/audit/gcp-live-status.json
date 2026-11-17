@@ -1,0 +1,38 @@
+{
+  "status": "DEPLOYED_AND_VERIFIED",
+  "projectId": "scare-prototype-261117",
+  "region": "asia-northeast3",
+  "url": "https://scare-api-jjdndxbkmq-du.a.run.app",
+  "httpsHealth": "PASSED",
+  "gmailStarttlsLogin": "PASSED",
+  "cloudSmtpCodeSend": "PASSED",
+  "cloudSqlState": "RUNNABLE",
+  "cloudSqlPostgresVersion": 17,
+  "cloudBuildId": "5c8c7062-a3ad-44a5-a95d-4cc8b961f670",
+  "cloudBuildStatus": "SUCCESS",
+  "firstRevision": "scare-api-00001-kmk",
+  "runtimeErrorLogs": [],
+  "cloudApkBuilt": true,
+  "cloudApkSha256": "2e822a5704cf0e46a22b949b321111f1ef73b303f3d1f4c8a3bdce28760d0688",
+  "android": {
+    "tests": 610,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "liveSignupAndAi": "PASSED",
+  "paidAccountUpgradePerformed": false,
+  "deviceCameraVerified": false,
+  "serverRevisionRestartVerified": true,
+  "currentRevision": "scare-api-00002-gcm",
+  "trafficPercent": 100,
+  "gmailEmailCodeVerified": true,
+  "secretReferencesPinned": true,
+  "cpuAlwaysAllocated": true,
+  "runtimeServiceAccountVerified": true,
+  "deploymentSafetyTests": {
+    "tests": 9,
+    "failures": 0
+  },
+  "verifiedAt": "2026-11-17T01:58:19.479122+00:00"
+}

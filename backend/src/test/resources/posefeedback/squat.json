@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "exerciseType": "SQUAT",
+  "measurementType": "REPETITIONS",
+  "sets": [
+    {
+      "setNumber": 1,
+      "repetitions": [
+        {
+          "repetitionNumber": 1,
+          "side": "LEFT",
+          "incomplete": false,
+          "start": null,
+          "lowest": {
+            "KNEE": 90,
+            "HIP": 95,
+            "TRUNK_INCLINATION": 28,
+            "SHANK_INCLINATION": 20
+          },
+          "end": {
+            "KNEE": 172
+          }
+        }
+      ]
+    }
+  ]
+}

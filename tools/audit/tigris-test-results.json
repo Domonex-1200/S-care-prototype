@@ -1,0 +1,20 @@
+{
+  "backend": {
+    "tests": 275,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "android": {
+    "tests": 610,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "postgresMemberAi": {
+    "tests": 4,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

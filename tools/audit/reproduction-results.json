@@ -1,0 +1,37 @@
+{
+  "backend": {
+    "tests": 3,
+    "failures": 0,
+    "cases": [
+      "wrongVerificationAttemptsHaveNoLockout()",
+      "externalAiFailureBecomesTerminalReadyAndIsNotRetried()",
+      "verifiedEmailCanBeConsumedByUnrelatedSignupRequest()"
+    ],
+    "observations": [
+      "AUDIT 20 incorrect OTP attempts followed by valid code succeeds without lockout",
+      "AUDIT AI external failure: evaluation READY, attempt count 1, no retry candidate",
+      "AUDIT email verification is global by address; unrelated signup can consume it"
+    ]
+  },
+  "android": {
+    "tests": 6,
+    "failures": 0,
+    "cases": [
+      "resendCooldownIsDisplayedAsInvalidResponse",
+      "twoFramesSeparatedByThirtySecondsCompleteAPlankSet",
+      "reversingLungeFacingDirectionChangesTheCountForIdenticalAngles",
+      "setupAllowsMoreSetsThanMeasurementApiAccepts",
+      "resultDoneDropsTheOnlyRetrySnapshotBeforeSaveConfirmation",
+      "expiredAccessTokenCannotBeRetriedWhileSessionStillLooksAuthenticated"
+    ],
+    "observations": [
+      "AUDIT resend cooldown mapped to INVALID_RESPONSE instead of wait/retry state",
+      "AUDIT plank completed 30 seconds from 2 frames, with no maximum observation gap",
+      "AUDIT identical lunge joint angles: original facing counts 1, horizontally reversed facing counts 0",
+      "AUDIT both setup forms accept 101 sets; backend measurement schema caps at 100",
+      "AUDIT result Done clears unsaved candidate; no retained retry entry",
+      "AUDIT expired token: UI still authenticated, save AUTH_REQUIRED, retry disabled"
+    ]
+  },
+  "interpretation": "Audit probes assert current problematic behavior; passing means reproduction succeeded, not that the behavior is correct."
+}

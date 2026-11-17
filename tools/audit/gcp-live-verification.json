@@ -1,0 +1,19 @@
+{
+  "status": "PASSED",
+  "url": "https://scare-api-jjdndxbkmq-du.a.run.app",
+  "verifiedAt": "2026-11-17T01:49:48.014004+00:00",
+  "realEmailCodeVerified": true,
+  "signupAndLogin": true,
+  "unauthenticatedAccessDenied": true,
+  "cloudPostgresSaveAndRead": true,
+  "duplicateSaveDeduplicated": true,
+  "conflictingRetryRejected": true,
+  "realTigrisCalled": true,
+  "model": "gpt-6-sol",
+  "aiStatus": "READY",
+  "feedbackCount": 3,
+  "recordId": 1,
+  "serverRevisionRestartVerified": true,
+  "deviceCameraVerified": false,
+  "syntheticDataOnly": true
+}

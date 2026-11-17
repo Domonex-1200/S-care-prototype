@@ -1,0 +1,15 @@
+{
+  "status": "passed",
+  "checks": [
+    "PostgreSQL Flyway V1/V2/V3/V4 and Hibernate validate passed",
+    "Local SMTP delivery, resend cooldown, single-use verification, signup and login passed",
+    "24 reps / 2 sets / angles: save, retry, conflict, ownership and validation passed",
+    "All four exercises: repetition angles and plank hold ranges stored in PostgreSQL",
+    "Backend AND PostgreSQL restart: login, JWT, full details and idempotency preserved",
+    "REAL Tigris GPT gateway: validated coaching for synthetic measurements saved and read after DB/server restart"
+  ],
+  "externalEmailSent": false,
+  "dockerComposeExecuted": false,
+  "deviceCameraVerified": false,
+  "realTigrisCalled": true
+}

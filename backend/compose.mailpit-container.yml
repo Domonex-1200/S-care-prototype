@@ -1,0 +1,6 @@
+# Optional Spring-in-Compose variant. Requires Docker Compose >= 2.24.4.
+# Attach the existing Spring service to scare-mailpit-demo and use MAILPIT_HOST=mailpit.
+services:
+  mailpit:
+    ports: !override
+      - "127.0.0.1:8025:8025"

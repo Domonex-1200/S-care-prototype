@@ -1,0 +1,10 @@
+.git
+.source-archives
+.build-tools
+dist
+android
+**/build
+**/.gradle
+**/.env
+**/.env.*
+**/*.log

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "exerciseType": "PUSH_UP",
+  "measurementType": "REPETITIONS",
+  "sets": [
+    {
+      "setNumber": 1,
+      "repetitions": [
+        {
+          "repetitionNumber": 1,
+          "side": "LEFT",
+          "incomplete": false,
+          "start": null,
+          "lowest": {
+            "ELBOW": 90,
+            "BODY_ALIGNMENT": 174
+          },
+          "end": {
+            "ELBOW": 170
+          }
+        }
+      ]
+    }
+  ]
+}

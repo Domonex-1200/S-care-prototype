@@ -1,0 +1,13 @@
+{
+  "status": "passed",
+  "checks": [
+    "Empty PostgreSQL database: Flyway V1/V2 and Hibernate validate passed",
+    "Local SMTP delivery, resend cooldown, single-use verification, signup and login passed",
+    "24 reps / 2 sets / angles: save, retry, conflict, ownership and validation passed",
+    "All four exercises: repetition angles and plank hold ranges stored in PostgreSQL",
+    "Backend AND PostgreSQL restart: login, JWT, full details and idempotency preserved"
+  ],
+  "externalEmailSent": false,
+  "dockerComposeExecuted": false,
+  "deviceCameraVerified": false
+}

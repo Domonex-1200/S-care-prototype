@@ -1,0 +1,56 @@
+# Full local stack. Named volume survives container and backend restarts.
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: scare_db
+      POSTGRES_USER: scare_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run tools/initialize-local.ps1 first}
+    ports:
+      - "127.0.0.1:${SCARE_PG_PORT:-5432}:5432"
+    volumes:
+      - scare_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scare_user -d scare_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  mailpit:
+    image: axllent/mailpit:v1.32.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-postgresql,mailpit-demo}
+      DB_URL: jdbc:postgresql://postgres:5432/scare_db
+      DB_USERNAME: scare_user
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Run tools/initialize-local.ps1 first}
+      JWT_SECRET: ${JWT_SECRET:?Run tools/initialize-local.ps1 first}
+      MAILPIT_HOST: mailpit
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
+      POSE_AI_MODE: ${POSE_AI_MODE:-member}
+      AIPLUS_API_KEY: ${AIPLUS_API_KEY:-}
+      AIPLUS_MODEL: ${AIPLUS_MODEL:-gpt-6-sol}
+      AIPLUS_TIMEOUT: ${AIPLUS_TIMEOUT:-180}
+    ports:
+      - "127.0.0.1:${SCARE_API_PORT:-8080}:8080"
+volumes:
+  scare_pgdata:

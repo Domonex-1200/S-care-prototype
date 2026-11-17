@@ -1,0 +1,19 @@
+{
+  "status": "PASSED",
+  "verifiedAt": "2026-11-17T06:31:53.599387+09:00",
+  "realTigrisCalled": true,
+  "data": "synthetic workout measurements only",
+  "keyConfigured": true,
+  "httpStatus": 200,
+  "postgresAndServerRestartVerified": true,
+  "observed": {
+    "recordId": 1,
+    "model": "gpt-6-sol",
+    "promptVersion": "member-pose-ko-1",
+    "evaluationStatus": "READY",
+    "aiStatus": "READY",
+    "feedbackCount": 3,
+    "attempts": 1,
+    "consentEnabled": true
+  }
+}

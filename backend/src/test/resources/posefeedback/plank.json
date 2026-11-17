@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "exerciseType": "PLANK",
+  "measurementType": "HOLD",
+  "sets": [
+    {
+      "setNumber": 1,
+      "acceptedHoldMs": 12000,
+      "measuredFrames": 180,
+      "angleRangesDeg": {
+        "ELBOW": {
+          "min": 86,
+          "max": 96
+        },
+        "BODY_ALIGNMENT": {
+          "min": 171,
+          "max": 178
+        },
+        "KNEE": {
+          "min": 167,
+          "max": 177
+        }
+      }
+    }
+  ]
+}

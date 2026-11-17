@@ -1,0 +1,21 @@
+# VM/JAR and local demo: explicit opt-in, loopback publishing only.
+services:
+  mailpit:
+    image: axllent/mailpit:v1.27.4
+    profiles: [mailpit]
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+      MP_SMTP_DISABLE_RDNS: "true"
+      MP_BLOCK_REMOTE_CSS_AND_FONTS: "true"
+      MP_MAX_MESSAGES: "500"
+    networks: [mailpit]
+    # No relay/forward config, env_file, host networking, or external network.
+networks:
+  mailpit:
+    name: scare-mailpit-demo
+    # Published loopback ports require bridge connectivity to the host.
+    # External mail delivery is disabled by the absence of relay/forward configuration.
+    driver: bridge

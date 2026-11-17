@@ -1,0 +1,362 @@
+{
+  "exerciseType": "SQUAT",
+  "startedAt": "2026-11-13T01:00:00Z",
+  "endedAt": "2026-11-13T01:02:00Z",
+  "durationMs": 120000,
+  "repetitionCount": 24,
+  "holdDurationMs": null,
+  "score": null,
+  "feedbackCodes": [],
+  "sessionDetails": {
+    "schemaVersion": 1,
+    "goal": {
+      "setCount": 2,
+      "repetitionsPerSet": 12,
+      "holdDurationMsPerSet": null
+    },
+    "sets": [
+      {
+        "setNumber": 1,
+        "status": "COMPLETED",
+        "repetitionCount": 12,
+        "holdDurationMs": null
+      },
+      {
+        "setNumber": 2,
+        "status": "COMPLETED",
+        "repetitionCount": 12,
+        "holdDurationMs": null
+      }
+    ],
+    "endReason": "GOAL_COMPLETED"
+  },
+  "poseMeasurements": {
+    "schemaVersion": 1,
+    "exerciseType": "SQUAT",
+    "measurementType": "REPETITIONS",
+    "sets": [
+      {
+        "setNumber": 1,
+        "repetitions": [
+          {
+            "repetitionNumber": 1,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 2,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 3,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 4,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 5,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 6,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 7,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 8,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 9,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 10,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 11,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 12,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          }
+        ]
+      },
+      {
+        "setNumber": 2,
+        "repetitions": [
+          {
+            "repetitionNumber": 1,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 2,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 3,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 120,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 4,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 5,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 6,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 7,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 8,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 9,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 10,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 11,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          },
+          {
+            "repetitionNumber": 12,
+            "side": "LEFT",
+            "incomplete": false,
+            "start": null,
+            "lowest": {
+              "KNEE": 90,
+              "HIP": 95,
+              "TRUNK_INCLINATION": 28,
+              "SHANK_INCLINATION": 20
+            },
+            "end": null
+          }
+        ]
+      }
+    ]
+  }
+}

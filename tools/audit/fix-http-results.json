@@ -1,0 +1,35 @@
+{
+  "findings": [
+    {
+      "id": "OTP_ATTEMPTS",
+      "fixed": true,
+      "observation": "5 incorrect attempts persistently lock the code; a correct code cannot bypass the lock"
+    },
+    {
+      "id": "SIGNUP_PROOF",
+      "fixed": true,
+      "observation": "Missing/wrong signup proof rejected; correct one-use proof succeeds"
+    },
+    {
+      "id": "PROFILE_DOMAIN",
+      "fixed": true,
+      "observation": "Nonpositive measurements and future birth date rejected; valid profile persists"
+    },
+    {
+      "id": "GOAL_LIMIT",
+      "observation": "100 measured sets accepted; 101 rejected; Android input limit is covered by regression tests"
+    },
+    {
+      "id": "STATS_OVERFLOW",
+      "observation": "Long.MAX_VALUE duration rejected; monthly summary remains available"
+    }
+  ],
+  "normalChecks": [
+    "Empty PostgreSQL migrations V1/V2/V3 and application startup passed",
+    "Detailed record save/read, idempotency, ownership and missing-auth behavior passed",
+    "Five concurrent routine starts allow exactly one active execution; active routine deletion blocked",
+    "Expired JWT rejected, refresh rotates once, withdrawn account denied"
+  ],
+  "externalEmailSent": false,
+  "productionDataTouched": false
+}

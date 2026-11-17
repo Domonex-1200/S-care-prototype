@@ -1,0 +1,5 @@
+# Local schema inspection artifacts are not reviewed migrations.
+/schema-review.sql
+/schema-review*.sql
+/*.dump
+/*.backup

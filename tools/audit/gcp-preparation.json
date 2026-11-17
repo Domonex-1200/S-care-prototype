@@ -1,0 +1,39 @@
+{
+  "status": "LOCAL_PREPARATION_PASSED",
+  "verifiedAt": "2026-11-16T22:46:49.059232+00:00",
+  "backend": {
+    "tests": 277,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "deploymentSafetyTests": {
+    "tests": 7,
+    "failures": 0
+  },
+  "backendJarBuilt": true,
+  "cloudProfileBindingPassed": true,
+  "powershellSyntaxPassed": true,
+  "invalidApkUrlRejected": true,
+  "postgresAndLocalSmtp": {
+    "status": "passed",
+    "checks": [
+      "PostgreSQL Flyway V1/V2/V3/V4 and Hibernate validate passed",
+      "Local SMTP delivery, resend cooldown, single-use verification, signup and login passed",
+      "24 reps / 2 sets / angles: save, retry, conflict, ownership and validation passed",
+      "All four exercises: repetition angles and plank hold ranges stored in PostgreSQL",
+      "Backend AND PostgreSQL restart: login, JWT, full details and idempotency preserved"
+    ],
+    "externalEmailSent": false,
+    "dockerComposeExecuted": false,
+    "deviceCameraVerified": false,
+    "realTigrisCalled": false
+  },
+  "cloudDeploymentPerformed": false,
+  "cloudAccountConnected": false,
+  "remoteContainerBuilt": false,
+  "externalSmtpVerified": false,
+  "cloudApkBuilt": false,
+  "deviceVerified": false,
+  "realTigrisCalledThisStep": false
+}

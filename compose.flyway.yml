@@ -1,0 +1,19 @@
+# Overlay: docker compose -f compose.postgresql.yml -f compose.flyway.yml --profile migration run --rm flyway info
+# Flyway does NOT run automatically with normal 'up -d'.
+services:
+  flyway:
+    image: flyway/flyway:13.12.1
+    profiles: ["migration"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/scare_db
+      FLYWAY_USER: scare_user
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      FLYWAY_SCHEMAS: public
+      FLYWAY_BASELINE_ON_MIGRATE: "false"
+      FLYWAY_CLEAN_DISABLED: "true"
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+    volumes:
+      - ./database/migrations:/flyway/sql:ro

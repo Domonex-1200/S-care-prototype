@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "exerciseType": "LUNGE",
+  "measurementType": "REPETITIONS",
+  "sets": [
+    {
+      "setNumber": 1,
+      "repetitions": [
+        {
+          "repetitionNumber": 1,
+          "side": "LEFT",
+          "incomplete": false,
+          "start": null,
+          "lowest": {
+            "LEFT_KNEE": 85,
+            "RIGHT_KNEE": 100,
+            "HIP": 90,
+            "TRUNK_INCLINATION": 5
+          },
+          "end": {}
+        }
+      ]
+    }
+  ]
+}
