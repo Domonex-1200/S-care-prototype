@@ -9,6 +9,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -22,13 +24,20 @@ import com.scare.app.ui.components.ScareBottomBar
 import com.scare.app.ui.components.ScareBottomTab
 import com.scare.app.ui.components.ScarePrimaryButton
 import com.scare.app.ui.exercise.exerciseTitleResource
+import com.scare.app.presentation.records.RecordsLoadStatus
+import com.scare.app.presentation.records.RecordsViewModel
+import com.scare.app.presentation.records.RecentWorkoutUiState
+import com.scare.app.ui.records.performanceText
 import com.scare.app.ui.theme.*
 
-/** Static product entry only. No user history, session owner, camera, or exercise runtime. */
+/** Home queries only the most recent saved session. */
 @Composable
 fun HomeScreen(onOpenExercises: () -> Unit, onExerciseSelected: (ExerciseType) -> Unit,
     modifier: Modifier = Modifier, onOpenMy: (() -> Unit)? = null, onOpenRecords: (() -> Unit)? = null,
-    onOpenRoutines: (() -> Unit)? = null) {
+    records: RecordsViewModel? = null, onOpenWorkout: ((Long) -> Unit)? = null) {
+    val recent by produceState(RecentWorkoutUiState(), records) {
+        value = records?.latestWorkout() ?: RecentWorkoutUiState(RecordsLoadStatus.EMPTY)
+    }
     Surface(modifier, color = ScareBackground) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 22.dp)) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -72,19 +81,26 @@ fun HomeScreen(onOpenExercises: () -> Unit, onExerciseSelected: (ExerciseType) -
                         }
                     }
                 }
-                if (onOpenRoutines != null) {
-                    ScarePrimaryButton(stringResource(R.string.routine_title), onOpenRoutines,
-                        Modifier.fillMaxWidth().testTag("home_open_routines"))
-                }
                 Text(stringResource(R.string.home_recent_title), color = ScareText,
                     style = ScareHeadingMedium.copy(fontSize = 17.sp))
-                Surface(Modifier.fillMaxWidth().testTag("home_recent_empty"), color = ScareSurface,
-                    shape = RoundedCornerShape(ScareRadius.CompactCard)) {
-                    Column(Modifier.heightIn(min = 72.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.home_recent_unavailable), color = ScareText,
-                            style = ScareBody)
-                        Text(stringResource(R.string.home_recent_body), color = ScareTextMuted,
-                            style = ScareCaption.copy(fontSize = 11.sp))
+                val workout = recent.record
+                if (workout != null) {
+                    Surface(onClick = { workout.id.toLongOrNull()?.let { onOpenWorkout?.invoke(it) } },
+                        enabled = onOpenWorkout != null, modifier = Modifier.fillMaxWidth().testTag("home_recent_record"),
+                        color = ScareSurface, shape = RoundedCornerShape(ScareRadius.CompactCard)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(stringResource(exerciseTitleResource(workout.exerciseType)), color = ScareText, style = ScareHeadingMedium)
+                            Text("${workout.date} · ${performanceText(workout.performance)}", color = ScareTextMuted)
+                        }
+                    }
+                } else {
+                    Surface(Modifier.fillMaxWidth().testTag("home_recent_empty"), color = ScareSurface,
+                        shape = RoundedCornerShape(ScareRadius.CompactCard)) {
+                        Text(when (recent.status) {
+                            RecordsLoadStatus.LOADING -> "최근 운동 기록을 불러오는 중이에요."
+                            RecordsLoadStatus.EMPTY -> "아직 저장된 운동 기록이 없어요."
+                            else -> "최근 운동 기록을 불러오지 못했어요."
+                        }, modifier = Modifier.padding(16.dp), color = ScareText, style = ScareBody)
                     }
                 }
             }

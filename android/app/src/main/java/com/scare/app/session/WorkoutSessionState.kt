@@ -20,7 +20,9 @@ data class WorkoutSessionState internal constructor(
     val saveAttempt: WorkoutSaveAttempt?,
     val outcome: WorkoutSessionOutcome?,
     val saveConflict: WorkoutSaveConflict?,
-    val readiness: WorkoutReadiness? = null
+    val readiness: WorkoutReadiness? = null,
+    val canSaveCompletedSetsOnExit: Boolean = false,
+    val activeExerciseMs: Long? = null
 ) {
     val totalRepetitions: Int
         get() = completedSetRepetitions.sum() + currentSetRepetitions

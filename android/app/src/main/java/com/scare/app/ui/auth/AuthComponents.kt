@@ -54,19 +54,24 @@ internal fun AuthTextField(label: String, placeholder: String, value: String, on
     tag: String, password: Boolean = false, visible: Boolean = false,
     onVisibilityChange: () -> Unit = {}, last: Boolean = false,
     focusRequester: FocusRequester? = null, nextFocus: FocusRequester? = null,
-    keyboardType: KeyboardType = if (password) KeyboardType.Password else KeyboardType.Email) {
+    keyboardType: KeyboardType = when {
+        password && visible -> KeyboardType.Ascii
+        password -> KeyboardType.Password
+        else -> KeyboardType.Email
+    }, enabled: Boolean = true) {
     val focus = LocalFocusManager.current
     val toggleLabel = stringResource(if (visible) R.string.auth_hide_password else R.string.auth_show_password)
     Column(Modifier.fillMaxWidth().padding(bottom = 7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text(label, color = ScareText, style = ScareBody.copy(fontSize = 13.sp, fontWeight = FontWeight.Medium))
-        BasicTextField(value = value, onValueChange = onValueChange, singleLine = true,
+        BasicTextField(value = value, onValueChange = onValueChange, singleLine = true, enabled = enabled,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(tag)
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .semantics { contentDescription = label },
             textStyle = ScareBody.copy(color = ScareText, fontSize = 13.sp), cursorBrush = SolidColor(ScarePrimary),
             visualTransformation = if (password && !visible) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType,
-                autoCorrectEnabled = false, imeAction = if (last) ImeAction.Done else ImeAction.Next),
+                autoCorrectEnabled = false, imeAction = if (last) ImeAction.Done else ImeAction.Next,
+                hintLocales = if (password) androidx.compose.ui.text.intl.LocaleList("en-US") else null),
             keyboardActions = KeyboardActions(onNext = { if (nextFocus != null) nextFocus.requestFocus() else focus.moveFocus(FocusDirection.Next) },
                 onDone = { focus.clearFocus() }),
             decorationBox = { inner ->
@@ -77,7 +82,7 @@ internal fun AuthTextField(label: String, placeholder: String, value: String, on
                             if (value.isEmpty()) Text(placeholder, color = ScareTextMuted, style = ScareBody.copy(fontSize = 13.sp))
                             inner()
                         }
-                        if (password) TextButton(onClick = onVisibilityChange,
+                        if (password) TextButton(onClick = onVisibilityChange, enabled = enabled,
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .testTag("${tag}_visibility").semantics { contentDescription = toggleLabel }) {
                             Text(stringResource(if (visible) R.string.auth_hide else R.string.auth_show),

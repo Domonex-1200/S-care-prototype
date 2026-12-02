@@ -4,12 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -39,21 +36,7 @@ fun WeeklyAnalysisScreen(state: WeeklyAnalysisUiState, onBack: () -> Unit, onPre
                 state.weekStart.plusDays(6).format(DateTimeFormatter.ofPattern("MM.dd", Locale.KOREAN))),
                 R.string.records_previous_week, R.string.records_next_week, onPreviousWeek, onNextWeek)
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup()
-            .testTag("records_filters"), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            (listOf<ExerciseType?>(null) + ExerciseType.entries).forEach { type ->
-                val selected = type == state.selectedExercise
-                val label = if (type == null) stringResource(R.string.records_filter_all) else stringResource(exerciseTitleResource(type))
-                Box(Modifier.heightIn(min = 48.dp).widthIn(min = 54.dp)
-                    .clip(RoundedCornerShape(ScareRadius.Control))
-                    .background(if (selected) ScarePrimary else ScareSurfaceRaised)
-                    .selectable(selected, role = Role.RadioButton, onClick = { onExerciseFilterSelected(type) })
-                    .testTag("records_filter_${type?.name ?: "ALL"}").padding(horizontal = 12.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.Center) {
-                    Text(label, color = if (selected) ScareBackground else ScareText, style = ScareCaption)
-                }
-            }
-        }
+        RecordExerciseFilter(state.selectedExercise, onExerciseFilterSelected)
         RecordsMetrics(listOf(stringResource(R.string.records_repetitions, state.workouts) to stringResource(R.string.records_workouts),
             stringResource(R.string.records_sets, state.completedSets) to stringResource(R.string.records_total_sets),
             stringResource(R.string.records_repetitions, state.totalRepetitions) to stringResource(R.string.records_total_repetitions)))

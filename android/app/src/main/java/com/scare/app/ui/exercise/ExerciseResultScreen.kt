@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -41,18 +42,20 @@ import com.scare.app.ui.theme.ScarePrimary
 import com.scare.app.ui.theme.ScareRadius
 import com.scare.app.ui.theme.ScareSurface
 import com.scare.app.ui.theme.ScareText
+import com.scare.app.ui.theme.ScareTextMuted
 
 /** Immutable local metrics plus separately supplied server persistence state. */
 @Composable
 fun ExerciseResultScreen(result: ExerciseResultSnapshot, onDone: () -> Unit, modifier: Modifier = Modifier,
     saveState: CompletedRecordSaveUiState = CompletedRecordSaveUiState(CompletedRecordSaveStatus.UNAVAILABLE),
-    onRetrySave: (() -> Unit)? = null, aiContent: @Composable () -> Unit = {}) {
+    onRetrySave: (() -> Unit)? = null, aiContent: @Composable () -> Unit = {},
+    showMeasurements: Boolean = true, onOpenCoach: (() -> Unit)? = null) {
     Surface(modifier.testTag("exercise_result"), color = ScareBackground) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 22.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                ExercisePageHeading(stringResource(R.string.exercise_result_title), onDone)
+                Text(stringResource(R.string.exercise_result_title), color = ScareText, style = ScareHeadingLarge)
                 Surface(Modifier.fillMaxWidth(), color = ScareSurface,
                     shape = RoundedCornerShape(ScareRadius.Card)) {
                     Column(Modifier.heightIn(min = 155.dp).padding(16.dp),
@@ -96,12 +99,17 @@ fun ExerciseResultScreen(result: ExerciseResultSnapshot, onDone: () -> Unit, mod
                         }
                     }
                 }
-                ExercisePoseMeasurements(result)
+                if (showMeasurements) ExercisePoseMeasurements(result)
                 CompletedRecordSavePanel(saveState, onRetrySave)
                 aiContent()
             }
+            if (onOpenCoach != null) {
+                androidx.compose.material3.TextButton(onOpenCoach, Modifier.align(Alignment.CenterHorizontally).testTag("result_open_coach")) {
+                    Text("AI 코치에서 자세히 보기", color = ScarePrimary)
+                }
+            }
             ScarePrimaryButton(stringResource(R.string.exercise_result_done), onDone,
-                Modifier.fillMaxWidth().testTag("exercise_result_done"),
+                Modifier.align(Alignment.CenterHorizontally).fillMaxWidth().testTag("exercise_result_done"),
                 enabled = saveState.status in setOf(CompletedRecordSaveStatus.SAVED, CompletedRecordSaveStatus.UNAVAILABLE, CompletedRecordSaveStatus.INVALID_SUMMARY))
         }
     }

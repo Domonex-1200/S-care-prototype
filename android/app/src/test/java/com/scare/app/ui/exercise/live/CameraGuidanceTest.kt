@@ -66,4 +66,45 @@ class CameraGuidanceTest {
         assertEquals(expected[ExerciseType.PLANK], plank.cameraGuidance?.instruction)
         assertEquals(R.string.camera_guide_tracking, plank.cameraGuidance?.status)
     }
+
+    @Test fun recoveringSquatWithConfirmedDirectionDoesNotAskForCameraPlacement() {
+        val state = initial.copy(progress = WorkoutSessionProgress.PREPARING,
+            preparationReason = WorkoutPreparationReason.ANALYSIS_RECOVERY,
+            readiness = WorkoutReadiness(CameraReadiness.ADJUST, recovering = true, cameraView = CameraView.FRONT))
+        val display = repetitionLiveDisplay(state, PoseTrackingStatus.LOW_CONFIDENCE, emptyList(), 1)
+        assertEquals(R.string.camera_view_front, display.cameraGuidance?.view)
+        assertNull(display.cameraGuidance?.speech)
+    }
+
+    @Test fun recoveringWithEstablishedSideDirectionDoesNotAskForCameraPlacementInOtherExercises() {
+        val sidePrompts = mapOf(ExerciseType.LUNGE to R.string.camera_speech_lunge,
+            ExerciseType.PUSH_UP to R.string.camera_speech_pushup_side, ExerciseType.PLANK to R.string.camera_speech_plank_side)
+        for ((type, prompt) in sidePrompts) {
+            fun guide(awaiting: Boolean): LiveCameraGuidance? {
+                val readiness = WorkoutReadiness(CameraReadiness.ADJUST, recovering = true, cameraView = CameraView.SIDE,
+                    awaitingCameraView = awaiting)
+                val progress = WorkoutSessionProgress.PREPARING
+                return if (type == ExerciseType.PLANK) {
+                    val state = PlankSessionState(progress = progress, readiness = readiness)
+                    plankLiveDisplay(state, PoseTrackingStatus.LOW_CONFIDENCE, emptyList(), 1).cameraGuidance
+                } else {
+                    val state = WorkoutSessionController(RepetitionWorkoutGoal(type, 3, 1), clock).state
+                        .copy(progress = progress, readiness = readiness)
+                    repetitionLiveDisplay(state, PoseTrackingStatus.LOW_CONFIDENCE, emptyList(), 1).cameraGuidance
+                }
+            }
+            assertNull(type.name, guide(false)?.speech)
+            assertEquals(type.name, prompt, guide(true)?.speech)
+        }
+    }
+
+    @Test fun squatRecoverySpeechUsesTheRequiredDirection() {
+        val prompts = mapOf(CameraView.FRONT to R.string.camera_guide_return_front, CameraView.SIDE to R.string.camera_speech_squat_side)
+        for ((view, prompt) in prompts) {
+            val state = initial.copy(progress = WorkoutSessionProgress.PREPARING,
+                readiness = WorkoutReadiness(CameraReadiness.ADJUST, cameraView = view, awaitingCameraView = true))
+            val display = repetitionLiveDisplay(state, PoseTrackingStatus.LOW_CONFIDENCE, emptyList(), selectedView = view)
+            assertEquals(prompt, display.cameraGuidance?.speech)
+        }
+    }
 }

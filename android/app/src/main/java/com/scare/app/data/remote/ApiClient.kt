@@ -20,7 +20,8 @@ fun interface AccessTokenProvider {
 fun interface ApiTransport {
     fun execute(method: String, path: String, token: String, candidateId: String?, body: String?): ApiResponse
 }
-data class ApiResponse(val status: Int, val body: String, val retryAfterSeconds: Long? = null)
+data class ApiResponse(val status: Int, val body: String, val retryAfterSeconds: Long? = null,
+    val codeLifetimeSeconds: Long? = null, val resendCooldownSeconds: Long? = null)
 
 /** HTTPS only, no redirects, application retries, URL credentials, or production default address. */
 class ApiClient(baseUrl: String, private val connectTimeoutMs: Int = 15_000,

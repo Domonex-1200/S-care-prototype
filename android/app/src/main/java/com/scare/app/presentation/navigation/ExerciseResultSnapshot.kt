@@ -17,7 +17,8 @@ data class ExerciseResultSnapshot internal constructor(
     val completedSets: Int,
     val durationMs: Long,
     val repetitionPoseMeasurements: List<RepetitionPoseMeasurement> = emptyList(),
-    val holdPoseMeasurements: List<HoldSetPoseMeasurement> = emptyList()
+    val holdPoseMeasurements: List<HoldSetPoseMeasurement> = emptyList(),
+    val finalSetRepetitions: Int? = null
 ) {
     internal constructor(exerciseType: ExerciseType, totalRepetitions: Int, completedSets: Int, durationMs: Long) :
         this(exerciseType, ExerciseResultPerformance.Repetitions(totalRepetitions), completedSets, durationMs)
@@ -32,19 +33,26 @@ sealed interface ExerciseResultPerformance {
 
 internal fun canPresentExerciseResult(state: WorkoutSessionState): Boolean =
     state.progress == WorkoutSessionProgress.FINISHED &&
-        state.sessionStatus == ExerciseSessionStatus.COMPLETED &&
         state.saveConflict == null &&
-        state.outcome?.reason == WorkoutEndReason.GOAL_COMPLETED
+        when (state.outcome?.reason) {
+            WorkoutEndReason.GOAL_COMPLETED -> state.sessionStatus == ExerciseSessionStatus.COMPLETED
+            WorkoutEndReason.REST_EXIT -> state.sessionStatus == ExerciseSessionStatus.CANCELLED
+            else -> false
+        }
 
 internal fun exerciseResultSnapshot(state: WorkoutSessionState): ExerciseResultSnapshot? {
     if (!canPresentExerciseResult(state)) return null
     val outcome = state.outcome ?: return null
     return ExerciseResultSnapshot(outcome.goal.exerciseType, ExerciseResultPerformance.Repetitions(outcome.totalRepetitions),
-        outcome.completedSetRepetitions.size, outcome.durationMs, repetitionPoseMeasurements = outcome.poseMeasurements)
+        outcome.completedSetRepetitions.size, outcome.durationMs, repetitionPoseMeasurements = outcome.poseMeasurements,
+        finalSetRepetitions = outcome.completedSetRepetitions.lastOrNull())
 }
 internal fun canPresentExerciseResult(state: PlankSessionState): Boolean =
-    state.progress == WorkoutSessionProgress.FINISHED && state.sessionStatus == ExerciseSessionStatus.COMPLETED &&
-        state.outcome != null && state.config == state.outcome.config
+    state.progress == WorkoutSessionProgress.FINISHED &&
+        state.outcome?.let {
+            state.config == it.config && state.sessionStatus ==
+                if (it.goalCompleted) ExerciseSessionStatus.COMPLETED else ExerciseSessionStatus.CANCELLED
+        } == true
 
 internal fun exerciseResultSnapshot(state: PlankSessionState): ExerciseResultSnapshot? {
     if (!canPresentExerciseResult(state)) return null

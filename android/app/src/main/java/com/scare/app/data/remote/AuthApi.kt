@@ -10,7 +10,7 @@ data class EmailSendCodeRequest(val email: String)
 data class EmailVerifyCodeRequest(val email: String, val verificationCode: String)
 // Credentials deliberately have no generated toString().
 class SignupRequest(val email: String, val password: String, val verificationTicket: String? = null)
-class LoginRequest(val email: String, val password: String)
+class LoginRequest(val email: String, val password: String, val rememberSession: Boolean? = null)
 class LogoutRequest(val refreshToken: String)
 class TokenResponse(val accessToken: String, val refreshToken: String, val tokenType: String)
 
@@ -23,7 +23,8 @@ class AuthHttpsTransport(baseUrl: String, allowLocalHttp: Boolean = false) : Aut
     private val base = backendUri(baseUrl, allowLocalHttp)
     override fun post(path: String, body: String): ApiResponse {
         require(path in setOf("/api/v1/auth/email/send-code", "/api/v1/auth/email/verify-code",
-            "/api/v1/auth/signup", "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/reissue"))
+            "/api/v1/auth/password-recovery/send-code", "/api/v1/auth/password-recovery/verify-code",
+            "/api/v1/auth/password-recovery/reset", "/api/v1/auth/signup", "/api/v1/auth/login", "/api/v1/auth/google", "/api/v1/auth/logout", "/api/v1/auth/reissue"))
         val connection = base.resolve(path).toURL().openConnection() as HttpURLConnection
         try {
             connection.instanceFollowRedirects = false
@@ -49,7 +50,9 @@ class AuthHttpsTransport(baseUrl: String, allowLocalHttp: Boolean = false) : Aut
                 }
                 output.toString("UTF-8")
             }.orEmpty()
-            return ApiResponse(status, response, connection.getHeaderField("Retry-After")?.toLongOrNull())
+            return ApiResponse(status, response, connection.getHeaderField("Retry-After")?.toLongOrNull(),
+                connection.getHeaderField("X-Code-Lifetime-Seconds")?.toLongOrNull(),
+                connection.getHeaderField("X-Resend-Cooldown-Seconds")?.toLongOrNull())
         } finally { connection.disconnect() }
     }
 }
@@ -57,9 +60,16 @@ class AuthHttpsTransport(baseUrl: String, allowLocalHttp: Boolean = false) : Aut
 class AuthApi(private val transport: AuthApiTransport) {
     private val gson = Gson()
     fun sendCode(request: EmailSendCodeRequest) = transport.post("/api/v1/auth/email/send-code", gson.toJson(request))
+    fun sendRecoveryCode(email: String) = transport.post("/api/v1/auth/password-recovery/send-code", gson.toJson(EmailSendCodeRequest(email)))
+    fun verifyRecoveryCode(email: String, code: String) =
+        transport.post("/api/v1/auth/password-recovery/verify-code", gson.toJson(mapOf("email" to email, "code" to code)))
+    fun resetPassword(email: String, code: String, password: String) =
+        transport.post("/api/v1/auth/password-recovery/reset", gson.toJson(mapOf(
+            "email" to email, "code" to code, "newPassword" to password)))
     fun verifyCode(request: EmailVerifyCodeRequest) = transport.post("/api/v1/auth/email/verify-code", gson.toJson(request))
     fun signup(request: SignupRequest) = transport.post("/api/v1/auth/signup", gson.toJson(request))
     fun login(request: LoginRequest) = transport.post("/api/v1/auth/login", gson.toJson(request))
+    fun googleLogin(idToken: String) = transport.post("/api/v1/auth/google", gson.toJson(mapOf("idToken" to idToken)))
     fun logout(request: LogoutRequest) = transport.post("/api/v1/auth/logout", gson.toJson(request))
     fun reissue(request: LogoutRequest) = transport.post("/api/v1/auth/reissue", gson.toJson(request))
     fun verificationTicket(body: String): String {

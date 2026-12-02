@@ -4,9 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.scare.app.ui.theme.*
@@ -17,10 +15,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.scare.app.R
+import com.scare.app.ui.components.ScarePrimaryButton
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -29,13 +28,19 @@ import com.scare.app.analysis.common.ExerciseSessionStatus
 import com.scare.app.analysis.common.ExerciseType
 import com.scare.app.analysis.common.PoseQualityThresholds
 import com.scare.app.analysis.squat.SquatAnalyzer
+import com.scare.app.analysis.squat.SquatThresholds
 import com.scare.app.analysis.lunge.LungeAnalyzer
+import com.scare.app.analysis.lunge.LungeThresholds
 import com.scare.app.analysis.pushup.PushUpAnalyzer
+import com.scare.app.analysis.pushup.PushUpThresholds
 import com.scare.app.camera.CameraPreviewScreen
 import com.scare.app.pose.PoseFrame
 import com.scare.app.pose.PoseInputToken
 import com.scare.app.presentation.exercise.session.AndroidSessionClock
 import com.scare.app.presentation.exercise.session.WorkoutUserEvent
+import com.scare.app.presentation.exercise.session.WorkoutDiagnosticSnapshot
+import com.scare.app.ui.exercise.live.LocalWorkoutDiagnostics
+import com.scare.app.ui.exercise.live.MeasurementDiagnosticsButton
 import com.scare.app.presentation.exercise.squat.SquatExerciseViewModel
 import com.scare.app.presentation.exercise.squat.SquatExerciseViewModelFactory
 import com.scare.app.presentation.exercise.lunge.LungeExerciseViewModel
@@ -56,8 +61,6 @@ import com.scare.app.session.WorkoutSessionState
 import com.scare.app.presentation.navigation.canPresentExerciseResult
 import com.scare.app.session.WorkoutSessionProgress
 import com.scare.app.ui.home.HomeScreen
-import com.scare.app.ui.routine.ConnectedRoutineFlow
-import com.scare.app.ui.routine.RoutineFlow
 import com.scare.app.ui.my.MyScreen
 import com.scare.app.ui.exercise.squat.SquatExerciseScreen
 import com.scare.app.ui.exercise.lunge.LungeExerciseScreen
@@ -81,21 +84,16 @@ fun ExerciseApp(
     onLogout: (() -> Unit)? = null,
     onChangePassword: (() -> Unit)? = null,
     onWithdraw: (() -> Unit)? = null,
-    routines: com.scare.app.data.repository.RoutineRepository? = null,
-    aiFeedback: com.scare.app.presentation.records.AiFeedbackViewModel? = null
+    aiFeedback: com.scare.app.presentation.records.AiFeedbackViewModel? = null,
+    onOpenAnalysis: ((Long) -> Unit)? = null,
+    recordsViewModel: com.scare.app.presentation.records.RecordsViewModel? = null
 ) {
     when (navigation.destination) {
         ExerciseDestination.HOME -> {
-            var routinesOpen by rememberSaveable { mutableStateOf(false) }
-            if (routinesOpen) {
-                if (routines == null) RoutineFlow(onExit = { routinesOpen = false }, modifier = modifier)
-                else ConnectedRoutineFlow(routines, onExit = { routinesOpen = false }, modifier = modifier)
-                return
-            }
             HomeScreen(onOpenExercises = { navigation.openExerciseSelection() },
                 onExerciseSelected = { navigation.selectHomeExercise(it) }, modifier = modifier,
                 onOpenMy = { navigation.openMy() }, onOpenRecords = onOpenRecords,
-                onOpenRoutines = { routinesOpen = true })
+                records = recordsViewModel, onOpenWorkout = onOpenAnalysis)
             return
         }
         ExerciseDestination.SELECTION -> {
@@ -123,16 +121,18 @@ fun ExerciseApp(
         }
         ExerciseDestination.GOAL_SETUP -> {
             BackHandler { navigation.backBeforeSession() }
-            ExerciseGoalSetupScreen(checkNotNull(navigation.selectedExerciseType), navigation.goalDraft,
+            val type = checkNotNull(navigation.selectedExerciseType)
+            ExerciseGoalSetupScreen(type, navigation.goalDraft,
                 navigation::editRepetitions, navigation::editSets, navigation::adjustRepetitions, navigation::adjustSets,
-                onBack = { navigation.backBeforeSession() }, onStart = { navigation.startRepetitionSession() }, modifier = modifier)
+                onBack = { navigation.backBeforeSession() }, onStart = { navigation.startRepetitionSession() },
+                modifier = modifier)
             return
         }
         ExerciseDestination.PLANK_SETUP -> {
             BackHandler { navigation.backBeforeSession() }
             PlankSetupScreen(navigation.plankSetupDraft, navigation::editPlankHold, navigation::editPlankSets,
                 navigation::adjustPlankHold, navigation::adjustPlankSets,
-                onBack = { navigation.backBeforeSession() }, onCustom = { navigation.openPlankCustomCriteria() },
+                onBack = { navigation.backBeforeSession() },
                 onStart = { navigation.startPlankSession() }, modifier = modifier)
             return
         }
@@ -142,15 +142,29 @@ fun ExerciseApp(
             return
         }
         ExerciseDestination.RESULT -> {
+            val result = checkNotNull(navigation.result)
             com.scare.app.ui.exercise.live.WorkoutCompletionSpeech(navigation.recordSaveSnapshot?.candidateId
-                ?: "${navigation.result?.exerciseType}/${navigation.result?.durationMs}")
+                ?: "${navigation.result?.exerciseType}/${navigation.result?.durationMs}",
+                navigation.result?.finalSetRepetitions)
             BackHandler { navigation.finishResult() }
-            ExerciseResultScreen(checkNotNull(navigation.result), onDone = { navigation.finishResult() }, modifier = modifier,
+            val savedId = (navigation.recordSaveResult as? com.scare.app.data.repository.RecordSaveResult.Saved)?.record?.recordId
+            val openCoach: (() -> Unit)? = if (savedId != null && aiFeedback != null && onOpenAnalysis != null) {
+                { if (navigation.finishResult()) onOpenAnalysis(savedId) }
+            } else null
+            ExerciseResultScreen(result, onDone = { navigation.finishResult() }, modifier = modifier,
                 saveState = navigation.recordSaveUiState, onRetrySave = navigation::retryCompletedRecordSave,
                 aiContent = {
-                    val saved = navigation.recordSaveResult as? com.scare.app.data.repository.RecordSaveResult.Saved
-                    if (saved != null && aiFeedback != null) com.scare.app.ui.records.AiFeedbackPanel(aiFeedback, saved.record.recordId)
-                })
+                    navigation.completedDiagnostics?.let { report ->
+                        if (report.repetitionsWithHeelLift > 0) {
+                            Text(stringResource(R.string.exercise_result_squat_heel, report.repetitionsWithHeelLift),
+                                color = ScareWarning, style = ScareBody)
+                        }
+                        MeasurementDiagnosticsButton({ report })
+                    }
+                    if (savedId != null && aiFeedback != null) {
+                        com.scare.app.ui.records.ResultCoachSummary(aiFeedback, savedId, result.exerciseType)
+                    }
+                }, showMeasurements = false, onOpenCoach = openCoach)
             return
         }
         ExerciseDestination.SESSION -> Unit
@@ -161,11 +175,12 @@ fun ExerciseApp(
         when (entry.exerciseType) {
             ExerciseType.SQUAT -> {
                 val vm = remember(provider) { provider[SquatExerciseViewModel::class.java] }
-                if (!SessionResultHandoff(entry, checkNotNull(vm.uiState.session), navigation)) {
+                if (!SessionResultHandoff(entry, checkNotNull(vm.uiState.session), navigation, vm::diagnosticSnapshot)) {
                     SessionNavigationBoundary({ checkNotNull(vm.uiState.session).sessionStatus },
                         { checkNotNull(vm.uiState.session).progress }, { vm.uiState.session?.saveConflict != null },
-                        navigation, { vm.onUserEvent(it) }, vm::refreshSessionState, modifier) { screenModifier ->
+                        navigation, entry, { vm.onUserEvent(it) }, vm::refreshSessionState, vm::diagnosticSnapshot, modifier) { screenModifier ->
                         SquatExerciseScreen(vm.uiState, onEvent = { vm.onUserEvent(it) }, modifier = screenModifier,
+                            selectedView = entry.selectedView,
                             cameraContent = { cameraModifier ->
                                 cameraContent(cameraModifier, vm::capturePoseInput, vm::onSourcedPoseFrame)
                             })
@@ -174,10 +189,10 @@ fun ExerciseApp(
             }
             ExerciseType.LUNGE -> {
                 val vm = remember(provider) { provider[LungeExerciseViewModel::class.java] }
-                if (!SessionResultHandoff(entry, checkNotNull(vm.uiState.session), navigation)) {
+                if (!SessionResultHandoff(entry, checkNotNull(vm.uiState.session), navigation, vm::diagnosticSnapshot)) {
                     SessionNavigationBoundary({ checkNotNull(vm.uiState.session).sessionStatus },
                         { checkNotNull(vm.uiState.session).progress }, { vm.uiState.session?.saveConflict != null },
-                        navigation, { vm.onUserEvent(it) }, vm::refreshSessionState, modifier) { screenModifier ->
+                        navigation, entry, { vm.onUserEvent(it) }, vm::refreshSessionState, vm::diagnosticSnapshot, modifier) { screenModifier ->
                         LungeExerciseScreen(vm.uiState, onEvent = { vm.onUserEvent(it) }, modifier = screenModifier,
                             cameraContent = { cameraModifier ->
                                 cameraContent(cameraModifier, vm::capturePoseInput, vm::onSourcedPoseFrame)
@@ -187,10 +202,10 @@ fun ExerciseApp(
             }
             ExerciseType.PUSH_UP -> {
                 val vm = remember(provider) { provider[PushUpExerciseViewModel::class.java] }
-                if (!SessionResultHandoff(entry, checkNotNull(vm.uiState.session), navigation)) {
+                if (!SessionResultHandoff(entry, checkNotNull(vm.uiState.session), navigation, vm::diagnosticSnapshot)) {
                     SessionNavigationBoundary({ checkNotNull(vm.uiState.session).sessionStatus },
                         { checkNotNull(vm.uiState.session).progress }, { vm.uiState.session?.saveConflict != null },
-                        navigation, { vm.onUserEvent(it) }, vm::refreshSessionState, modifier) { screenModifier ->
+                        navigation, entry, { vm.onUserEvent(it) }, vm::refreshSessionState, vm::diagnosticSnapshot, modifier) { screenModifier ->
                         PushUpExerciseScreen(vm.uiState, onEvent = { vm.onUserEvent(it) }, modifier = screenModifier,
                             cameraContent = { cameraModifier ->
                                 cameraContent(cameraModifier, vm::capturePoseInput, vm::onSourcedPoseFrame)
@@ -202,10 +217,13 @@ fun ExerciseApp(
                 val vm = remember(provider) { provider[PlankExerciseViewModel::class.java] }
                 val state = checkNotNull(vm.uiState.session)
                 if (canPresentExerciseResult(state)) {
-                    LaunchedEffect(entry, state) { navigation.showPlankResult(entry, state) }
+                    LaunchedEffect(entry, state) {
+                        val report = vm.diagnosticSnapshot()
+                        if (navigation.showPlankResult(entry, state)) navigation.completedDiagnostics = report
+                    }
                 } else SessionNavigationBoundary({ checkNotNull(vm.uiState.session).sessionStatus },
                     { checkNotNull(vm.uiState.session).progress }, { false },
-                    navigation, { vm.onUserEvent(it) }, vm::refreshSessionState, modifier) { screenModifier ->
+                    navigation, entry, { vm.onUserEvent(it) }, vm::refreshSessionState, vm::diagnosticSnapshot, modifier) { screenModifier ->
                     PlankExerciseScreen(vm.uiState, onEvent = { vm.onUserEvent(it) }, modifier = screenModifier,
                         cameraContent = { cameraModifier ->
                             cameraContent(cameraModifier, vm::capturePoseInput, vm::onSourcedPoseFrame)
@@ -221,10 +239,14 @@ fun ExerciseApp(
 private fun SessionResultHandoff(
     entry: ExerciseSessionEntry,
     state: WorkoutSessionState,
-    navigation: ExerciseNavigationViewModel
+    navigation: ExerciseNavigationViewModel,
+    diagnostics: () -> WorkoutDiagnosticSnapshot?
 ): Boolean {
     if (!canPresentExerciseResult(state)) return false
-    LaunchedEffect(entry, state) { navigation.showResult(entry, state) }
+    LaunchedEffect(entry, state) {
+        val report = diagnostics()
+        if (navigation.showResult(entry, state)) navigation.completedDiagnostics = report
+    }
     return true
 }
 @Composable
@@ -233,8 +255,10 @@ private fun SessionNavigationBoundary(
     progress: () -> WorkoutSessionProgress,
     hasSaveConflict: () -> Boolean,
     navigation: ExerciseNavigationViewModel,
+    entry: ExerciseSessionEntry,
     onEvent: (WorkoutUserEvent) -> Unit,
     refresh: () -> Unit,
+    diagnostics: () -> WorkoutDiagnosticSnapshot?,
     modifier: Modifier,
     content: @Composable (Modifier) -> Unit
 ) {
@@ -264,20 +288,24 @@ private fun SessionNavigationBoundary(
         }
     }
     Surface(modifier.fillMaxSize().testTag("session_boundary"), color = ScareBackground) {
-    Column(Modifier.fillMaxSize()) {
-        if (canLeave) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 4.dp)) {
-            TextButton(onClick = returnToSelection, modifier = Modifier.heightIn(min = 48.dp).testTag("session_return"),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.textButtonColors(containerColor = ScareSurface, contentColor = ScarePrimary)) {
-                Text("운동 선택으로")
+        Column(Modifier.fillMaxSize()) {
+            androidx.compose.runtime.CompositionLocalProvider(com.scare.app.camera.LocalCameraInterruption provides
+                { onEvent(WorkoutUserEvent.CAMERA_CHANGED) },
+                com.scare.app.ui.exercise.live.LocalSetRestOptions provides
+                    com.scare.app.ui.exercise.live.SetRestOptions(entry.restSeconds, entry.automaticNextSet),
+                LocalWorkoutDiagnostics provides diagnostics
+            ) {
+                content(Modifier.fillMaxWidth().weight(1f).then(
+                    if (canLeave) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier))
+            }
+            if (canLeave) {
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 22.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.Center) {
+                    ScarePrimaryButton(stringResource(R.string.exercise_result_done), returnToSelection,
+                        Modifier.widthIn(max = 420.dp).fillMaxWidth().testTag("session_return"))
+                }
             }
         }
-        androidx.compose.runtime.CompositionLocalProvider(com.scare.app.camera.LocalCameraInterruption provides
-            { onEvent(WorkoutUserEvent.CAMERA_CHANGED) }) {
-            content(Modifier.fillMaxWidth().weight(1f).then(
-                if (canLeave) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier))
-        }
-    }
     }
 }
 
@@ -288,20 +316,28 @@ internal fun exerciseViewModelFactory(entry: ExerciseSessionEntry): ViewModelPro
     val clock = AndroidSessionClock()
     // Initialize + START only in Factory.create; retained ViewModels never execute this again.
     return when (type) {
-        ExerciseType.SQUAT -> SquatExerciseViewModelFactory(SquatAnalyzer(quality)) {
-            it.configureSession(checkNotNull(entry.goal), clock, quality, preparationDelayMs = entry.preparationSeconds * 1000L)
+        ExerciseType.SQUAT -> SquatExerciseViewModelFactory(SquatAnalyzer(quality, SquatThresholds.CAMERA_PILOT)) {
+            it.configureSession(checkNotNull(entry.goal), clock, quality, SquatThresholds.CAMERA_PILOT,
+                preparationDelayMs = entry.preparationSeconds * 1000L, recoveryDelayMs = entry.recoverySeconds * 1000L,
+                guideCameraView = true, selectedView = entry.selectedView)
             it.onUserEvent(WorkoutUserEvent.START)
         }
-        ExerciseType.LUNGE -> LungeExerciseViewModelFactory(LungeAnalyzer(quality)) {
-            it.configureSession(checkNotNull(entry.goal), clock, quality, preparationDelayMs = entry.preparationSeconds * 1000L)
+        ExerciseType.LUNGE -> LungeExerciseViewModelFactory(LungeAnalyzer(quality, LungeThresholds.CAMERA_PILOT)) {
+            it.configureSession(checkNotNull(entry.goal), clock, quality, LungeThresholds.CAMERA_PILOT,
+                preparationDelayMs = entry.preparationSeconds * 1000L, recoveryDelayMs = entry.recoverySeconds * 1000L,
+                guideCameraView = true)
             it.onUserEvent(WorkoutUserEvent.START)
         }
-        ExerciseType.PUSH_UP -> PushUpExerciseViewModelFactory(PushUpAnalyzer(quality)) {
-            it.configureSession(checkNotNull(entry.goal), clock, quality, preparationDelayMs = entry.preparationSeconds * 1000L)
+        ExerciseType.PUSH_UP -> PushUpExerciseViewModelFactory(PushUpAnalyzer(quality, PushUpThresholds.CAMERA_PILOT)) {
+            it.configureSession(checkNotNull(entry.goal), clock, quality, PushUpThresholds.CAMERA_PILOT,
+                preparationDelayMs = entry.preparationSeconds * 1000L, recoveryDelayMs = entry.recoverySeconds * 1000L,
+                guideCameraView = true)
             it.onUserEvent(WorkoutUserEvent.START)
         }
         ExerciseType.PLANK -> PlankExerciseViewModelFactory {
-            it.configureSession(clock, quality, config = checkNotNull(entry.plankConfig), preparationDelayMs = entry.preparationSeconds * 1000L)
+            it.configureSession(clock, quality, config = checkNotNull(entry.plankConfig),
+                preparationDelayMs = entry.preparationSeconds * 1000L, recoveryDelayMs = entry.recoverySeconds * 1000L,
+                guideCameraView = true)
             it.onUserEvent(WorkoutUserEvent.START)
         }
     }

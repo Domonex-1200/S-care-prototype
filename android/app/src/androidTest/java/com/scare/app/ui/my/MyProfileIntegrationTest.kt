@@ -120,7 +120,7 @@ class MyProfileIntegrationTest {
     @Test fun smallScreenAndLargeFontKeepProfileMenusAndTabsReachable() {
         val vm = model(owner(UserApiTransport { ApiResponse(200, body) }))
         show(vm, small = true); settled(vm)
-        listOf("my_profile_email", "my_profile_nickname", "my_profile_refresh", "my_menu_user", "my_menu_body", "my_logout").forEach {
+        listOf("my_profile_email", "my_profile_nickname", "my_profile_refresh", "my_menu_user", "my_logout").forEach {
             compose.onNodeWithTag(it).performScrollTo().assertIsDisplayed()
         }
         compose.onNodeWithTag("my_bottom_bar").assertIsDisplayed()

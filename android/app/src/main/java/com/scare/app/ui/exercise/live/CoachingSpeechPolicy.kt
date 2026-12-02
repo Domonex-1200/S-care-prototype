@@ -5,6 +5,21 @@ internal data class CoachingCommand(val code: String, val severity: String, val 
 }
 internal enum class SpeechAction { NONE, STOP, SPEAK }
 
+/** Keep repetitive guidance quiet without delaying countdowns or accepted rep announcements. */
+internal class SpeechRepeatGate(private val anyGapMs: Long, private val sameGapMs: Long) {
+    private var lastSpokenAt: Long? = null
+    private val lastByMessage = mutableMapOf<String, Long>()
+
+    fun allows(message: String, nowMs: Long): Boolean =
+        (lastSpokenAt?.let { nowMs - it >= anyGapMs } ?: true) &&
+            (lastByMessage[message]?.let { nowMs - it >= sameGapMs } ?: true)
+
+    fun record(message: String, nowMs: Long) {
+        lastSpokenAt = nowMs
+        lastByMessage[message] = nowMs
+    }
+}
+
 /** Evidence ordering + logical dedupe only. No timer or independent exercise state machine. */
 internal class CoachingSpeechPolicy(
     var lastIdentity: String? = null,

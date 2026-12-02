@@ -33,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 class EmailVerificationIntegrationTests {
     @Autowired AuthService service;
+    @Autowired PasswordRecoveryService recovery;
     @Autowired EmailVerificationTransactions transactions;
     @Autowired EmailVerificationProperties policy;
     @Autowired WebApplicationContext context;
@@ -64,7 +65,7 @@ class EmailVerificationIntegrationTests {
         verifyCode(code.getVerificationCode());
         assertCodeError("EMAIL_INVALID_CODE", () -> verifyCode(code.getVerificationCode()));
         now.set(code.getExpiryDate());
-        assertCodeError("EMAIL_CODE_EXPIRED", () -> service.signup(new SignupRequest(email, "test-password")));
+        assertCodeError("EMAIL_CODE_EXPIRED", () -> service.signup(new SignupRequest(email, "Test-password1!")));
         assertCodeError("EMAIL_CODE_EXPIRED", () -> verifyCode(code.getVerificationCode()));
     }
 
@@ -72,13 +73,13 @@ class EmailVerificationIntegrationTests {
     void cooldownRoundsUpAndAllowsExactlyAtBoundaryWithDifferentCode() throws Exception {
         send();
         String oldCode = latest().getVerificationCode();
-        now.set(now.get().plusSeconds(59).plusMillis(999));
+        now.set(now.get().plusSeconds(29).plusMillis(999));
         mvc.perform(post("/api/v1/auth/email/send-code").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"" + email + "\"}"))
                 .andExpect(status().isTooManyRequests()).andExpect(header().string("Retry-After", "1"))
                 .andExpect(jsonPath("$.code").value("EMAIL_RESEND_TOO_SOON"))
                 .andExpect(jsonPath("$.length()").value(3));
-        now.set(Instant.parse("2030-01-01T00:01:00Z"));
+        now.set(Instant.parse("2030-01-01T00:00:30Z"));
         send();
         var next = latest();
         assertNotEquals(oldCode, next.getVerificationCode());
@@ -92,11 +93,11 @@ class EmailVerificationIntegrationTests {
     void signupConsumesAllHistoryAndNormalizesEmailAcrossAllAuthSteps() {
         service.sendCode(new EmailSendCodeRequest("  " + email.toUpperCase(Locale.ROOT) + "  "));
         verifyCode(latest().getVerificationCode());
-        service.signup(new SignupRequest(email.toUpperCase(Locale.ROOT), "test-password", ticket));
+        service.signup(new SignupRequest(email.toUpperCase(Locale.ROOT), "Test-password1!", ticket));
         assertTrue(verifications.findFirstByEmailOrderByIdDesc(email).isEmpty());
         assertTrue(users.findByEmail(email).orElseThrow().getEmailVerified());
-        assertNotNull(service.login(new LoginRequest(email.toUpperCase(Locale.ROOT), "test-password")));
-        assertCodeError("EMAIL_NOT_VERIFIED", () -> verifyCode(delivered.getFirst()));
+        assertNotNull(service.login(new LoginRequest(email.toUpperCase(Locale.ROOT), "Test-password1!")));
+        assertCodeError("USER_ALREADY_EXISTS", () -> verifyCode(delivered.getFirst()));
     }
 
     @Test
@@ -107,6 +108,52 @@ class EmailVerificationIntegrationTests {
         legacy.verifyEmail();
         users.saveAndFlush(legacy);
         assertNotNull(service.login(new LoginRequest(legacyEmail, "test-password")));
+        assertCodeError("USER_ALREADY_EXISTS", this::send);
+        assertCodeError("USER_ALREADY_EXISTS", () -> verifyCode("123456"));
+        assertCodeError("USER_ALREADY_EXISTS", () -> service.signup(new SignupRequest(email, "Test-password1!")));
+        assertTrue(delivered.isEmpty());
+        assertTrue(verifications.findFirstByEmailOrderByIdDesc(email).isEmpty());
+    }
+
+    @Test
+    void recoveryUsesSameResponseForUnknownEmailAndConsumesLatestCodeOnlyOnce() throws Exception {
+        var user = new UserEntity(email, new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("Old!12345"));
+        user.verifyEmail();
+        users.saveAndFlush(user);
+        var token = service.login(new LoginRequest(email, "Old!12345"));
+        var received = new LinkedBlockingQueue<String>();
+        doAnswer(invocation -> { received.add(invocation.getArgument(1)); return null; })
+                .when(delivery).sendPasswordRecovery(eq(email), any(), eq(Duration.ofMinutes(5)));
+        mvc.perform(post("/api/v1/auth/password-recovery/send-code").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\"}"))
+                .andExpect(status().isNoContent()).andExpect(content().string(""))
+                .andExpect(header().string("X-Resend-Cooldown-Seconds", "30"))
+                .andExpect(header().string("X-Code-Lifetime-Seconds", "300"));
+        String old = received.poll(5, TimeUnit.SECONDS);
+        assertNotNull(old);
+        mvc.perform(post("/api/v1/auth/password-recovery/send-code").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"unknown-" + email + "\"}"))
+                .andExpect(status().isNoContent()).andExpect(content().string(""));
+        assertCodeError("EMAIL_RESEND_TOO_SOON", () -> recovery.request(email));
+        now.set(now.get().plusSeconds(29));
+        assertCodeError("EMAIL_RESEND_TOO_SOON", () -> recovery.request(email));
+        now.set(now.get().plusSeconds(1));
+        recovery.request(email);
+        String code = received.poll(5, TimeUnit.SECONDS);
+        assertNotNull(code);
+        assertNotEquals(old, code);
+        assertCodeError("EMAIL_INVALID_CODE", () -> recovery.verify(email, old));
+        mvc.perform(post("/api/v1/auth/password-recovery/verify-code").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"code\":\"" + code + "\"}"))
+                .andExpect(status().isNoContent());
+        assertNotNull(service.login(new LoginRequest(email, "Old!12345")));
+        assertCodeError("PASSWORD_UNCHANGED", () -> recovery.reset(email, code, "Old!12345"));
+        assertNotNull(service.login(new LoginRequest(email, "Old!12345")));
+        recovery.reset(email, code, "New!12345");
+        assertCodeError("EMAIL_INVALID_CODE", () -> recovery.reset(email, code, "Again!123"));
+        assertCodeError("AUTH_INVALID_CREDENTIALS", () -> service.login(new LoginRequest(email, "Old!12345")));
+        assertCodeError("AUTH_INVALID_TOKEN", () -> service.reissue(new RefreshTokenRequest(token.refreshToken())));
+        assertNotNull(service.login(new LoginRequest(email, "New!12345")));
     }
 
     @Test

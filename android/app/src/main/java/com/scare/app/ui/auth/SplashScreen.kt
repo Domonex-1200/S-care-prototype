@@ -1,5 +1,6 @@
 package com.scare.app.ui.auth
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,7 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -28,12 +31,9 @@ fun SplashScreen(modifier: Modifier = Modifier) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)) {
-                Surface(Modifier.sizeIn(minWidth = 118.dp, minHeight = 118.dp).clearAndSetSemantics {},
-                    color = ScarePrimary, shape = RoundedCornerShape(30.dp)) {
-                    Box(Modifier.padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.auth_emblem), color = ScareBackground,
-                            style = ScareHeadingLarge.copy(fontSize = 73.sp, lineHeight = 102.2.sp))
-                    }
+                Surface(Modifier.size(118.dp).clearAndSetSemantics {}, color = Color(0xFFFFD533),
+                    shape = RoundedCornerShape(26.dp)) {
+                    Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
                 }
                 Text(stringResource(R.string.auth_brand), color = ScareText, textAlign = TextAlign.Center,
                     style = ScareHeadingLarge.copy(fontSize = 37.sp, lineHeight = 51.8.sp))

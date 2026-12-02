@@ -30,10 +30,11 @@ public class ExerciseRecordController {
     public ExerciseRecordPage list(@AuthenticationPrincipal JwtPrincipal principal,
             @RequestParam(defaultValue = "0") String page, @RequestParam(defaultValue = "20") String size,
             @RequestParam(required = false) String startDate, @RequestParam(required = false) String endDate,
-            @RequestParam(required = false) String timezone) {
+            @RequestParam(required = false) String timezone,
+            @RequestParam(defaultValue = "false") boolean includePoseTrend) {
         var range = startDate == null && endDate == null && timezone == null ? null
                 : dateQuery(() -> RecordDateRange.dates(startDate, endDate, timezone));
-        try { return service.list(principal, Integer.parseInt(page), Integer.parseInt(size), range); }
+        try { return service.list(principal, Integer.parseInt(page), Integer.parseInt(size), range, includePoseTrend); }
         catch (NumberFormatException e) { throw new ApiException(ErrorCode.VALIDATION_ERROR); }
     }
     @GetMapping("/calendar")

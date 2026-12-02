@@ -27,14 +27,16 @@ import java.time.LocalDate
 @Composable
 fun RecordsCalendarScreen(state: RecordsCalendarUiState, onPreviousMonth: () -> Unit, onNextMonth: () -> Unit,
     onDateSelected: (LocalDate) -> Unit, onRecordSelected: (String) -> Unit, onOpenWeeklyAnalysis: (() -> Unit)?,
-    modifier: Modifier = Modifier, bottomBar: (@Composable () -> Unit)? = null, onRefresh: (() -> Unit)? = null) {
+    modifier: Modifier = Modifier, bottomBar: (@Composable () -> Unit)? = null, onRefresh: (() -> Unit)? = null,
+    showMonth: Boolean = true, showWeeklyLink: Boolean = true,
+    recordsOverride: List<WorkoutRecordUiModel>? = null, periodContent: (@Composable () -> Unit)? = null) {
     RecordsPage(modifier, "records_calendar", bottomBar) {
         if (onRefresh != null) TextButton(onRefresh, Modifier.testTag("records_refresh")) {
             Text(stringResource(R.string.records_refresh), color = ScarePrimary)
         }
         RecordsTitle(stringResource(R.string.records_eyebrow), stringResource(R.string.records_calendar_title),
             stringResource(R.string.records_calendar_subtitle))
-        Surface(Modifier.fillMaxWidth(), color = ScareSurface, shape = RoundedCornerShape(ScareRadius.Card)) {
+        if (showMonth) Surface(Modifier.fillMaxWidth(), color = ScareSurface, shape = RoundedCornerShape(ScareRadius.Card)) {
             Column(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 RecordsRangeHeader(stringResource(R.string.records_month, state.month.year, state.month.monthValue),
                     R.string.records_previous_month, R.string.records_next_month, onPreviousMonth, onNextMonth)
@@ -80,7 +82,8 @@ fun RecordsCalendarScreen(state: RecordsCalendarUiState, onPreviousMonth: () -> 
                 }
             }
         }
-        RecordsMetrics(buildList {
+        periodContent?.invoke()
+        if (periodContent == null) RecordsMetrics(buildList {
             add(stringResource(R.string.records_repetitions, state.summary.workouts) to stringResource(R.string.records_month_workouts))
             state.summary.completedSets?.let {
                 add(stringResource(R.string.records_sets, it) to stringResource(R.string.records_completed_sets))
@@ -88,8 +91,9 @@ fun RecordsCalendarScreen(state: RecordsCalendarUiState, onPreviousMonth: () -> 
             add(stringResource(R.string.records_kinds, state.summary.exerciseKinds) to stringResource(R.string.records_exercise_kinds))
         })
         RecordsSection(stringResource(R.string.records_selected_date, recordDateLabel(state.selectedDate)))
-        if (state.selectedRecords.isEmpty()) Text(stringResource(R.string.records_date_empty), color = ScareTextMuted, style = ScareCaption)
-        state.selectedRecords.forEach { record ->
+        val selectedRecords = recordsOverride ?: state.selectedRecords
+        if (selectedRecords.isEmpty()) Text(stringResource(R.string.records_date_empty), color = ScareTextMuted, style = ScareCaption)
+        selectedRecords.forEach { record ->
             Surface(onClick = { onRecordSelected(record.id) }, modifier = Modifier.fillMaxWidth()
                 .heightIn(min = 72.dp).testTag("record_card_${record.id}"), color = ScareSurface,
                 shape = RoundedCornerShape(ScareRadius.Card)) {
@@ -97,6 +101,7 @@ fun RecordsCalendarScreen(state: RecordsCalendarUiState, onPreviousMonth: () -> 
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(stringResource(exerciseTitleResource(record.exerciseType)), color = ScareText,
                             style = ScareHeadingMedium.copy(fontSize = 16.sp))
+                        if (periodContent != null) Text("AI 코치에서 분석 보기", color = ScarePrimary, style = ScareCaption)
                         Text(record.timeLabel, color = ScareTextMuted, style = ScareCaption.copy(fontSize = 11.sp))
                         Text(if (record.completedSets != null && record.statusLabel != null)
                             stringResource(R.string.records_card_summary, record.completedSets,
@@ -107,7 +112,7 @@ fun RecordsCalendarScreen(state: RecordsCalendarUiState, onPreviousMonth: () -> 
                 }
             }
         }
-        ScarePrimaryButton(stringResource(R.string.records_weekly_cta), { onOpenWeeklyAnalysis?.invoke() },
+        if (showWeeklyLink) ScarePrimaryButton(stringResource(R.string.records_weekly_cta), { onOpenWeeklyAnalysis?.invoke() },
             Modifier.fillMaxWidth().testTag("records_open_weekly"), enabled = onOpenWeeklyAnalysis != null)
     }
 }

@@ -6,6 +6,27 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkoutDefaultsNavigationTest {
+    @Test fun `new sessions read saved rest duration and auto start for repetition and hold exercises`() {
+        for ((type, configured, expected) in listOf(
+            Triple(ExerciseType.SQUAT, 12, 12), Triple(ExerciseType.LUNGE, 1, 5),
+            Triple(ExerciseType.PUSH_UP, 180, 180), Triple(ExerciseType.PLANK, 40, 40)
+        )) {
+            var settings = WorkoutPreferences()
+            assertFalse(settings.automaticNextSet)
+            val nav = ExerciseNavigationViewModel(readPreferences = { settings })
+            nav.openExerciseSelection()
+            nav.selectExercise(type)
+            nav.continueFromDetail()
+            settings = settings.copy(restSeconds = configured, automaticNextSet = true)
+            if (type == ExerciseType.PLANK) assertTrue(nav.startPlankSession())
+            else assertTrue(nav.startRepetitionSession())
+            assertEquals(expected, nav.sessionEntry?.restSeconds)
+            assertEquals(true, nav.sessionEntry?.automaticNextSet)
+            settings = settings.copy(restSeconds = 90, automaticNextSet = false)
+            assertEquals(expected, nav.sessionEntry?.restSeconds)
+            assertEquals(true, nav.sessionEntry?.automaticNextSet)
+        }
+    }
     @Test fun `configured defaults populate next exercise and preparation duration`() {
         val nav = ExerciseNavigationViewModel()
         nav.applyWorkoutDefaults(WorkoutPreferences(repetitions = 12, sets = 4, preparationSeconds = 7))

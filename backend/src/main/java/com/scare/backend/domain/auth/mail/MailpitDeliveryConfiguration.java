@@ -38,7 +38,7 @@ public class MailpitDeliveryConfiguration {
 
     @Bean
     public EmailCodeDelivery smtpEmailCodeDelivery(JavaMailSender mailpitSender) {
-        return (email, code, lifetime) -> {
+        return PasswordRecoveryEmail.withRecovery((email, code, lifetime) -> {
             SimpleMailMessage message = new SimpleMailMessage();
             message.setFrom("no-reply@scare.example");
             message.setTo(email);
@@ -52,6 +52,6 @@ public class MailpitDeliveryConfiguration {
                 // SMTP errors can contain the original message. Never log or expose that exception.
                 throw new ApiException(ErrorCode.EMAIL_DELIVERY_FAILED);
             }
-        };
+        }, mailpitSender, "no-reply@scare.example");
     }
 }

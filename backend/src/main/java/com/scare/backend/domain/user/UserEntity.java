@@ -136,6 +136,11 @@ public class UserEntity extends BaseTimeEntity {
         this.password = encodedPassword;
     }
 
+    public void linkGoogle(String subject) {
+        provider = Provider.GOOGLE;
+        providerId = Objects.requireNonNull(subject);
+    }
+
     public void withdraw() {
         status = UserStatus.WITHDRAWN;
     }

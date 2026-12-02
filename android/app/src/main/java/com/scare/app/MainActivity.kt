@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.scare.app.presentation.navigation.ExerciseNavigationViewModel
 import com.scare.app.ui.ScareApp
 import com.scare.app.ui.auth.AuthRoot
+import com.scare.app.ui.my.AccountProfilePhoto
 import com.scare.app.presentation.auth.AppIntegrationViewModel
 import com.scare.app.presentation.auth.AuthViewModel
 import com.scare.app.presentation.navigation.AppNavigationViewModel
@@ -21,7 +22,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val integration = ViewModelProvider(this, AppIntegrationViewModel.factory(BuildConfig.SCARE_BACKEND_BASE_URL, java.io.File(noBackupFilesDir, "pending-records/" + java.security.MessageDigest.getInstance("SHA-256").digest(BuildConfig.SCARE_BACKEND_BASE_URL.toByteArray()).joinToString("") { "%02x".format(it) })))[AppIntegrationViewModel::class.java]
+        val origin = BuildConfig.SCARE_BACKEND_BASE_URL
+        val originKey = java.security.MessageDigest.getInstance("SHA-256").digest(origin.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        val workoutSettings = com.scare.app.data.settings.AndroidWorkoutPreferences.get(this)
+        val integration = ViewModelProvider(this, AppIntegrationViewModel.factory(origin,
+            java.io.File(noBackupFilesDir, "pending-records/$originKey"),
+            com.scare.app.data.auth.AndroidSavedLoginStore(noBackupFilesDir, originKey),
+            workoutPreferences = { workoutSettings.state.value }))[AppIntegrationViewModel::class.java]
         val auth = ViewModelProvider(this, integration.authFactory)[AuthViewModel::class.java]
         val navigation = ViewModelProvider(this, integration.exerciseFactory)[ExerciseNavigationViewModel::class.java]
         val aiFeedback = ViewModelProvider(this, integration.aiFeedbackFactory)[com.scare.app.presentation.records.AiFeedbackViewModel::class.java]
@@ -58,18 +66,28 @@ class MainActivity : ComponentActivity() {
             }
         ))[com.scare.app.presentation.auth.AccountWithdrawalViewModel::class.java]
         setContent {
-            val workoutSettings = androidx.compose.runtime.remember { com.scare.app.data.settings.AndroidWorkoutPreferences.get(this) }
-            val workoutDefaults by workoutSettings.state.collectAsState()
-            androidx.compose.runtime.SideEffect { navigation.applyWorkoutDefaults(workoutDefaults) }
+            androidx.compose.runtime.LaunchedEffect(auth) { auth.restoreLogin() }
             val revision by integration.session.authContextRevision.collectAsState()
             val authenticated by integration.session.isAuthenticated.collectAsState()
+            val profilePhotoAccount = androidx.compose.runtime.remember(revision, authenticated) {
+                if (authenticated) integration.session.accountScope() else null
+            }
             androidx.compose.runtime.LaunchedEffect(revision, authenticated) {
                 navigation.accountChanged(integration.session.accountScope())
                 if (authenticated) integration.recordRepository?.pendingRecord()?.let(navigation::restorePending)
+                else if (revision > 0) {
+                    clearAccountData()
+                    auth.showSignedOutOptions()
+                }
             }
             ScareTheme {
                 AuthRoot(auth, Modifier.fillMaxSize()) {
-                    ScareApp(appNavigation, navigation, Modifier.fillMaxSize(), recordsViewModel = records, myProfileViewModel = myProfile, onLogout = { if (!passwordChange.state.value.open && !withdrawal.state.value.open) logout.requestLogout() }, onChangePassword = { if (!withdrawal.state.value.open) passwordChange.open() }, onWithdraw = withdrawal::open, routines = integration.routineRepository, aiFeedback = aiFeedback)
+                    AccountProfilePhoto(
+                        repository = integration.profilePhotoRepository,
+                        accountScope = profilePhotoAccount,
+                    ) {
+                        ScareApp(appNavigation, navigation, Modifier.fillMaxSize(), recordsViewModel = records, myProfileViewModel = myProfile, onLogout = { if (!passwordChange.state.value.open && !withdrawal.state.value.open) logout.requestLogout() }, onChangePassword = { if (!withdrawal.state.value.open) passwordChange.open() }, onWithdraw = withdrawal::open, aiFeedback = aiFeedback)
+                    }
                     com.scare.app.ui.auth.LogoutDialogs(logout)
                     com.scare.app.ui.auth.PasswordChangeRoute(passwordChange)
                     com.scare.app.ui.auth.AccountWithdrawalRoute(withdrawal)

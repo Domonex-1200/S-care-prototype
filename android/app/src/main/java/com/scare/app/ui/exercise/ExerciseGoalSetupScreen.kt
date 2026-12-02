@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scare.app.R
@@ -52,16 +54,20 @@ fun ExerciseGoalSetupScreen(exerciseType: ExerciseType, draft: RepetitionGoalDra
                 onSetsChange, { onAdjustSets(1) }, { onAdjustSets(-1) }, Modifier.fillMaxWidth(),
                 decrementEnabled = draft.canAdjustSets(-1), incrementEnabled = draft.canAdjustSets(1),
                 errorText = if (draft.setsValue == null) invalid else null)
-            Text(stringResource(R.string.exercise_goal_storage_limit), color = if (draft.isValid) ScareTextMuted else ScareError,
-                style = ScareCaption)
             if (draft.hasProductOverflow) Text(stringResource(R.string.exercise_goal_overflow), color = ScareError,
                 style = ScareCaption, modifier = Modifier.testTag("exercise_goal_product_error"))
             ExerciseInfoCard(stringResource(R.string.exercise_setup_camera_title),
-                stringResource(exerciseCameraGuideResource(exerciseType)), stringResource(R.string.exercise_setup_camera_detail))
+                stringResource(exerciseCameraViewsResource(exerciseType)), stringResource(exerciseCameraGuideResource(exerciseType)))
+            WorkoutCameraSideIndicator()
             ScarePrimaryButton(stringResource(R.string.exercise_start), onStart,
                 Modifier.fillMaxWidth().testTag("exercise_goal_start"), enabled = draft.isValid)
-            Text(stringResource(R.string.exercise_plank_goal_notice), color = ScareTextMuted,
-                style = ScareCaption.copy(fontSize = 11.sp))
         }
     }
+}
+
+@Composable
+internal fun WorkoutCameraSideIndicator() {
+    FilterChip(selected = true, onClick = {}, enabled = false,
+        label = { Text(stringResource(R.string.camera_mode_side_only), Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("workout_camera_side_only"))
 }

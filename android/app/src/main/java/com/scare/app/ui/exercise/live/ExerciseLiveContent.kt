@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scare.app.R
@@ -36,12 +37,14 @@ import com.scare.app.camera.LocalCameraToolbar
 @Composable
 internal fun ExerciseLiveContent(name: String, display: LiveDisplay, onEvent: (WorkoutUserEvent) -> Unit,
     modifier: Modifier = Modifier, cameraContent: @Composable (Modifier) -> Unit) {
-    val voice = rememberLiveVoice(display)
+    val rest = rememberSetRest(display, onEvent)
+    val voice = rememberLiveVoice(display.copy(restSeconds = rest?.seconds, restPaused = rest?.paused == true,
+        restTotalSeconds = rest?.options?.seconds, restAutomaticStart = rest?.options?.automaticStart == true))
     val cameraToolbar = remember { CameraToolbarState() }
     val camera = display.mode == LiveScreenMode.CAMERA
     val readiness = display.readiness
     val readinessColor = when (readiness?.level) {
-        com.scare.app.session.CameraReadiness.READY -> androidx.compose.ui.graphics.Color(0xFF51A8FF)
+        com.scare.app.session.CameraReadiness.READY -> if (display.progress == WorkoutSessionProgress.MEASURING) ScareSuccess else Color(0xFF51A8FF)
         com.scare.app.session.CameraReadiness.ADJUST -> ScareWarning
         com.scare.app.session.CameraReadiness.MISSING -> androidx.compose.ui.graphics.Color(0xFFFF5964)
         else -> ScareTextMuted
@@ -88,20 +91,23 @@ internal fun ExerciseLiveContent(name: String, display: LiveDisplay, onEvent: (W
                     }
                     if (readiness != null) Text(
                         when {
+                            display.progress == WorkoutSessionProgress.MEASURING &&
+                                readiness.level != com.scare.app.session.CameraReadiness.READY ->
+                                "관절을 다시 확인하고 있어요."
                             readiness.level == com.scare.app.session.CameraReadiness.MISSING -> "몸이 보이지 않아요. 카메라 안으로 들어와 주세요."
                             readiness.level == com.scare.app.session.CameraReadiness.ADJUST -> "몸과 필요한 관절이 보이도록 시작 자세를 맞춰 주세요."
                             display.progress == WorkoutSessionProgress.PREPARING -> "준비 완료 · ${readiness.remainingSeconds ?: 0}초 후 ${if (readiness.recovering) "측정 재개" else "운동 시작"}"
                             else -> "측정 중 · 카메라 인식이 안정적이에요."
                         }, Modifier.testTag("live_camera_readiness"), color = readinessColor, style = ScareCaption)
                 } else {
-                    LiveStatePanel(display, onEvent, accessibleFallback)
+                    LiveStatePanel(display, onEvent, accessibleFallback, rest)
                 }
                 val hasCoaching = camera || display.progress == WorkoutSessionProgress.PAUSED ||
                     display.progress == WorkoutSessionProgress.RESTING
                 if (hasCoaching || display.cameraGuidance != null) CoachingCard(display, voice, accessibleFallback)
                 LiveMetrics(display.primaryMetrics.ifEmpty { display.metrics.take(3) }, accessibleFallback)
                 if (camera) LiveControls(display.controls, onEvent, horizontal = !accessibleFallback)
-                if (!camera) Text(stringResource(if (display.progress == WorkoutSessionProgress.RESTING) R.string.live_v2_rest_helper
+                if (!camera && rest == null) Text(stringResource(if (display.progress == WorkoutSessionProgress.RESTING) R.string.live_v2_rest_helper
                     else if (display.plankTimer != null) R.string.live_v2_plank_helper else R.string.live_v2_helper),
                     Modifier.fillMaxWidth().testTag("live_helper"), color = ScareTextMuted,
                     style = ScareCaption.copy(fontSize = 9.sp, lineHeight = 13.sp))
@@ -112,6 +118,7 @@ internal fun ExerciseLiveContent(name: String, display: LiveDisplay, onEvent: (W
 
 @Composable
 private fun LiveHeader(name: String, display: LiveDisplay, voice: LiveVoice, fallback: Boolean) {
+    val diagnostics = LocalWorkoutDiagnostics.current
     val status = when {
         display.showsCurrentAnalysis && display.feedback.isNotEmpty() -> R.string.live_v2_correction
         display.showsCurrentAnalysis -> R.string.live_v2_analyzing
@@ -125,42 +132,55 @@ private fun LiveHeader(name: String, display: LiveDisplay, voice: LiveVoice, fal
         }
     }
     val voiceChip: @Composable () -> Unit = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LiveChip(stringResource(voice.header),
-                if (voice.enabled && voice.state != SpeechEngineState.UNAVAILABLE) ScareSuccess else ScareTextMuted,
-                Modifier.testTag("live_voice_status"))
-            val description = stringResource(R.string.live_voice_toggle)
-            Switch(checked = voice.enabled, onCheckedChange = voice.onEnabledChange, enabled = voice.loaded,
-                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("live_voice_toggle")
-                    .semantics { contentDescription = description },
-                colors = SwitchDefaults.colors(checkedThumbColor = ScareBackground, checkedTrackColor = ScarePrimary))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val chipWidth = (112.dp * LocalDensity.current.fontScale)
+                .coerceAtMost((maxWidth - 64.dp).coerceAtLeast(0.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LiveChip(stringResource(voice.header),
+                    if (voice.enabled && voice.state != SpeechEngineState.UNAVAILABLE) ScareSuccess else ScareTextMuted,
+                    Modifier.width(chipWidth).testTag("live_voice_status"), singleLine = true)
+                val description = stringResource(R.string.live_voice_toggle)
+                Switch(checked = voice.enabled, onCheckedChange = voice.onEnabledChange, enabled = voice.loaded,
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("live_voice_toggle")
+                        .semantics { contentDescription = description },
+                    colors = SwitchDefaults.colors(checkedThumbColor = ScareBackground, checkedTrackColor = ScarePrimary))
+            }
         }
     }
     val statusChip: @Composable () -> Unit = {
         LiveChip(stringResource(status), display.tone.contentColor(), Modifier.testTag("live_status"))
     }
-    val chips: @Composable () -> Unit = {
-        if (fallback) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { voiceChip(); statusChip() }
-        else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { voiceChip(); statusChip() }
+    if (fallback) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        title()
+        voiceChip()
+        statusChip()
+        if (diagnostics != null) MeasurementDiagnosticsButton(diagnostics)
     }
-    if (fallback) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { title(); chips() }
-    else Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween) { title(); chips() }
-}
-
-@Composable
-private fun LiveChip(label: String, color: Color, modifier: Modifier = Modifier) {
-    Surface(modifier.semantics(mergeDescendants = true) {}, color = ScareSurfaceRaised, shape = RoundedCornerShape(15.dp)) {
-        Row(Modifier.heightIn(min = 30.dp).padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Box(Modifier.size(7.dp).background(color, CircleShape).clearAndSetSemantics {})
-            Text(label, color = color, style = ScareCaption.copy(fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold))
+    else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) { title(); statusChip() }
+        if (diagnostics == null) voiceChip()
+        else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { voiceChip() }
+            MeasurementDiagnosticsButton(diagnostics)
         }
     }
 }
 
 @Composable
-private fun LiveStatePanel(display: LiveDisplay, onEvent: (WorkoutUserEvent) -> Unit, fallback: Boolean) {
+private fun LiveChip(label: String, color: Color, modifier: Modifier = Modifier, singleLine: Boolean = false) {
+    Surface(modifier.semantics(mergeDescendants = true) {}, color = ScareSurfaceRaised, shape = RoundedCornerShape(15.dp)) {
+        Row(Modifier.heightIn(min = 30.dp).padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(Modifier.size(7.dp).background(color, CircleShape).clearAndSetSemantics {})
+            Text(label, color = color, maxLines = if (singleLine) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
+                style = ScareCaption.copy(fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold))
+        }
+    }
+}
+
+@Composable
+private fun LiveStatePanel(display: LiveDisplay, onEvent: (WorkoutUserEvent) -> Unit, fallback: Boolean, timer: SetRestControls?) {
     val paused = display.progress == WorkoutSessionProgress.PAUSED
     val rest = display.progress == WorkoutSessionProgress.RESTING
     Surface(Modifier.fillMaxWidth().heightIn(min = if (fallback) 0.dp else 330.dp).testTag("live_state_panel"),
@@ -178,6 +198,18 @@ private fun LiveStatePanel(display: LiveDisplay, onEvent: (WorkoutUserEvent) -> 
                 else if (paused) R.string.live_v2_pause_plank_body else display.message),
                 color = ScareTextMuted, textAlign = TextAlign.Center,
                 style = ScareCaption.copy(fontSize = 10.sp, lineHeight = 14.sp))
+            if (timer != null) {
+                Text(when {
+                    timer.seconds == 0 -> "휴식 완료 · 다음 세트 시작을 눌러 주세요"
+                    timer.paused -> "휴식 일시정지 · ${timer.seconds}초"
+                    timer.options.automaticStart && timer.seconds <= 5 -> "다음 세트 준비까지 ${timer.seconds}초"
+                    else -> "휴식 · ${timer.seconds}초 남음"
+                },
+                    color = ScarePrimary, style = ScareHeadingMedium, modifier = Modifier.testTag("live_rest_timer"))
+                if (timer.seconds > 0) OutlinedButton(timer.toggle, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("live_rest_pause")) {
+                    Text(if (timer.paused) "휴식 타이머 재개" else "휴식 일시정지")
+                }
+            }
             LiveControls(display.controls, onEvent, horizontal = false)
         }
     }
@@ -225,6 +257,8 @@ private fun CoachingCard(display: LiveDisplay, voice: LiveVoice, fallback: Boole
                     .testTag("live_camera_guidance"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(stringResource(guide.status), Modifier.testTag("live_tracking_guidance"),
                         color = ScarePrimary, style = ScareCaption.copy(fontSize = 10.sp, lineHeight = 14.sp))
+                    guide.view?.let { Text(stringResource(it), Modifier.testTag("live_camera_view"),
+                        color = ScareText, style = ScareCaption.copy(fontSize = 10.sp, lineHeight = 14.sp)) }
                     Text(stringResource(guide.instruction), Modifier.testTag("live_framing_guidance"),
                         color = ScareTextMuted, style = ScareCaption.copy(fontSize = 10.sp, lineHeight = 14.sp))
                 }

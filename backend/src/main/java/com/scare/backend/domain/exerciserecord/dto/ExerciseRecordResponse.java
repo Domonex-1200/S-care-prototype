@@ -10,4 +10,5 @@ public record ExerciseRecordResponse(Long recordId, ExerciseType exerciseType, I
         Instant endedAt, Long durationMs, Integer repetitionCount, Long holdDurationMs,
         Integer score, List<String> feedbackCodes, Instant createdAt,
         @JsonInclude(JsonInclude.Include.NON_NULL) ExerciseSessionDetails sessionDetails,
-        @JsonInclude(JsonInclude.Include.NON_NULL) tools.jackson.databind.JsonNode poseMeasurements) {}
+        @JsonInclude(JsonInclude.Include.NON_NULL) tools.jackson.databind.JsonNode poseMeasurements,
+        @JsonInclude(JsonInclude.Include.NON_NULL) com.scare.backend.domain.posefeedback.ReferencePoseAnalysis.Trend poseTrend) {}

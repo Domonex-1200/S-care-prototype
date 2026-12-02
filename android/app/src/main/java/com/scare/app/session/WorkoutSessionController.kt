@@ -20,7 +20,12 @@ class WorkoutSessionController(
     private val newId: () -> String = { UUID.randomUUID().toString() }
 ) {
     private var sessionStatus = ExerciseSessionStatus.IDLE
+    private val phaseTimer = WorkoutPhaseTimer()
     private var progress = WorkoutSessionProgress.READY
+        set(value) {
+            if (value != field) phaseTimer.transition(elapsedMs(), value)
+            field = value
+        }
     private var preparationReason: WorkoutPreparationReason? = null
     private var currentSetNumber = 1
     private var currentSetRepetitions = 0
@@ -33,6 +38,7 @@ class WorkoutSessionController(
     private var lastSequence: Long? = null
     private var lastTimestampMs: Long? = null
     private var lastAnalyzerCount: Int? = null
+    private var pausedPreparationReason: WorkoutPreparationReason? = null
     private var returnPoint: ReturnPoint? = null
     private var candidate: WorkoutSaveCandidate? = null
     private var attempt: WorkoutSaveAttempt? = null
@@ -60,7 +66,9 @@ class WorkoutSessionController(
             saveCandidate = candidate,
             saveAttempt = attempt,
             outcome = outcome,
-            saveConflict = conflict
+            saveConflict = conflict,
+            canSaveCompletedSetsOnExit = progress == WorkoutSessionProgress.EXIT_CONFIRMING &&
+                returnPoint?.progress == WorkoutSessionProgress.RESTING
         )
 
     fun start(): WorkoutTransition {
@@ -100,7 +108,7 @@ class WorkoutSessionController(
                 (previousSequence != null &&
                     count.toLong() - previousCount > input.sequenceNumber - previousSequence))
         ) {
-            prepare(WorkoutPreparationReason.ANALYSIS_RECOVERY)
+            prepare(preparationReason ?: WorkoutPreparationReason.ANALYSIS_RECOVERY)
             return rejected(WorkoutRejection.COUNTER_DISCONTINUITY)
         }
 
@@ -110,7 +118,7 @@ class WorkoutSessionController(
             result.trackingStatus != PoseTrackingStatus.TRACKING &&
             count.toLong() - previousCount > input.sequenceNumber - previousSequence - 1
         ) {
-            prepare(WorkoutPreparationReason.ANALYSIS_RECOVERY)
+            prepare(preparationReason ?: WorkoutPreparationReason.ANALYSIS_RECOVERY)
             return rejected(WorkoutRejection.INVALID_ANALYSIS)
         }
 
@@ -157,6 +165,7 @@ class WorkoutSessionController(
         if (progress != WorkoutSessionProgress.MEASURING &&
             progress != WorkoutSessionProgress.PREPARING
         ) return invalidState()
+        pausedPreparationReason = preparationReason
         closeSegment()
         progress = WorkoutSessionProgress.PAUSED
         preparationReason = null
@@ -166,20 +175,21 @@ class WorkoutSessionController(
     /** Camera recovery keeps accepted reps but invalidates all old asynchronous input. */
     fun recoverTracking(): WorkoutTransition {
         if (progress !in setOf(WorkoutSessionProgress.PREPARING, WorkoutSessionProgress.MEASURING)) return ignored()
-        prepare(WorkoutPreparationReason.ANALYSIS_RECOVERY)
+        prepare(preparationReason ?: WorkoutPreparationReason.ANALYSIS_RECOVERY)
         return applied()
     }
 
     fun resume(): WorkoutTransition {
         if (progress != WorkoutSessionProgress.PAUSED) return invalidState()
-        prepare(WorkoutPreparationReason.RESUME)
+        prepare(pausedPreparationReason ?: WorkoutPreparationReason.RESUME)
+        pausedPreparationReason = null
         return applied()
     }
 
-    fun startNextSet(): WorkoutTransition {
+    fun startNextSet(automatic: Boolean = false): WorkoutTransition {
         if (progress != WorkoutSessionProgress.RESTING) return invalidState()
         currentSetNumber = completedSets.size + 1
-        prepare(WorkoutPreparationReason.NEXT_SET)
+        prepare(if (automatic) WorkoutPreparationReason.AUTOMATIC_NEXT_SET else WorkoutPreparationReason.NEXT_SET)
         return applied()
     }
 
@@ -220,10 +230,18 @@ class WorkoutSessionController(
         return WorkoutTransition(WorkoutEventDisposition.APPLIED, outcome = outcome)
     }
 
+    fun confirmRestExit(): WorkoutTransition {
+        if (progress != WorkoutSessionProgress.EXIT_CONFIRMING || returnPoint?.progress != WorkoutSessionProgress.RESTING)
+            return invalidState()
+        finish(WorkoutEndReason.REST_EXIT)
+        return WorkoutTransition(WorkoutEventDisposition.APPLIED, outcome = outcome)
+    }
+
     fun saveAndExit(): WorkoutTransition {
         if (progress != WorkoutSessionProgress.EXIT_CONFIRMING) return invalidState()
         val candidateId = issueId()
         val requestId = issueId()
+        val duration = elapsedMs()
         candidate = WorkoutSaveCandidate(
             candidateId = candidateId,
             goal = goal,
@@ -232,7 +250,8 @@ class WorkoutSessionController(
             currentSetRepetitions = currentSetRepetitions,
             startedAt = checkNotNull(startedAt),
             endedAt = clock.utcNow(),
-            durationMs = elapsedMs()
+            durationMs = duration,
+            timing = phaseTimer.snapshot(duration)
         )
         beginSave(candidateId, requestId)
         return applied()
@@ -342,6 +361,7 @@ class WorkoutSessionController(
         saved: WorkoutSaveCandidate? = null,
         savedRequestId: String? = null
     ) {
+        val duration = saved?.durationMs ?: elapsedMs()
         outcome = WorkoutSessionOutcome(
             reason = reason,
             goal = goal,
@@ -350,7 +370,8 @@ class WorkoutSessionController(
             currentSetRepetitions = saved?.currentSetRepetitions ?: currentSetRepetitions,
             startedAt = checkNotNull(startedAt),
             endedAt = saved?.endedAt ?: clock.utcNow(),
-            durationMs = saved?.durationMs ?: elapsedMs(),
+            durationMs = duration,
+            timing = saved?.timing ?: phaseTimer.snapshot(duration),
             candidateId = saved?.candidateId,
             savedRequestId = savedRequestId
         )

@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import android.os.SystemClock
 import com.scare.app.R
 import com.scare.app.data.settings.AndroidVoiceCoachingSettings
 import com.scare.app.data.settings.VoiceCoachingSettings
@@ -58,11 +59,34 @@ internal fun rememberLiveVoice(display: LiveDisplay): LiveVoice {
     var engineState by remember(engine) { mutableStateOf(SpeechEngineState.INITIALIZING) }
     var foreground by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     val currentDisplay by rememberUpdatedState(display)
-    val command = display.speechCommand
+    val plankMeasuring = display.silencesPostureSpeech()
+    val command = display.speechCommand.takeUnless { plankMeasuring }
     val phrase = command?.let { stringResource(it.message) }
-    val phaseCue = sessionSpeechCue(display, workoutPreference.speakCountdown)
+    val cameraDirection = display.cameraGuidance?.speech?.let { stringResource(it) }
+    val phaseCue = sessionSpeechCue(display, workoutPreference.speakCountdown, cameraDirection)
     var spokenPhase by remember(engine) { mutableStateOf<String?>(null) }
-    var phaseInFlight by remember(engine) { mutableStateOf(false) }
+    var plankStartScope by remember(engine) { mutableStateOf<String?>(null) }
+    var spokenCameraGuide by rememberSaveable { mutableStateOf<String?>(null) }
+    val cameraGuideRepeat = remember(engine) { SpeechRepeatGate(20_000L, 20_000L) }
+    val postureRepeat = remember(engine) { SpeechRepeatGate(7_000L, 18_000L) }
+    var spokenRep by rememberSaveable(display.completedSetCount) { mutableIntStateOf(0) }
+    var coachAllowed by remember(engine) { mutableStateOf(true) }
+    var lastUtteranceAt by remember(engine) { mutableLongStateOf(0L) }
+    var lastSpeechFinishedAt by remember(engine) { mutableLongStateOf(0L) }
+    var betweenUtterances by remember(engine) { mutableStateOf(false) }
+    LaunchedEffect(lastUtteranceAt) {
+        if (lastUtteranceAt > 0) {
+            kotlinx.coroutines.delay((lastUtteranceAt + 1_200 - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+            coachAllowed = true
+        }
+    }
+    LaunchedEffect(lastSpeechFinishedAt, phaseCue?.countdown) {
+        if (lastSpeechFinishedAt > 0) {
+            val gap = if (phaseCue?.countdown == true) 80L else 280L
+            kotlinx.coroutines.delay((lastSpeechFinishedAt + gap - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+            betweenUtterances = false
+        }
+    }
     DisposableEffect(engine, lifecycle) {
         var disposed = false
         var stopped = false
@@ -82,7 +106,16 @@ internal fun rememberLiveVoice(display: LiveDisplay): LiveVoice {
             }
         }
         lifecycle.addObserver(observer)
-        engine.initialize { if (!disposed) engineState = it }
+        engine.initialize { next ->
+            if (!disposed) {
+                if (currentDisplay.phaseScope != null && next == SpeechEngineState.READY &&
+                    engineState in setOf(SpeechEngineState.SPEAKING, SpeechEngineState.QUEUED)) {
+                    betweenUtterances = true
+                    lastSpeechFinishedAt = SystemClock.elapsedRealtime()
+                }
+                engineState = next
+            }
+        }
         onDispose {
             disposed = true
             lifecycle.removeObserver(observer)
@@ -90,28 +123,61 @@ internal fun rememberLiveVoice(display: LiveDisplay): LiveVoice {
             engine.shutdown()
         }
     }
-    LaunchedEffect(engine, command, phaseCue, display.analysisFrameKey, display.showsCurrentAnalysis, foreground, engineState, preference.enabled, preference.loaded) {
+    LaunchedEffect(engine, command, phaseCue, display.analysisFrameKey, display.showsCurrentAnalysis,
+        display.acceptedRepetition, foreground, engineState, preference.enabled, preference.loaded,
+        coachAllowed, betweenUtterances, plankMeasuring) {
         if (!foreground || !preference.loaded || !preference.enabled) {
             policy.suspendAt(display.analysisFrameKey)
             engine.stop()
-            phaseInFlight = false
+            spokenRep = maxOf(spokenRep, display.acceptedRepetition ?: 0)
             return@LaunchedEffect
         }
-        if (phaseCue != null && phaseCue.key != spokenPhase && engineState in setOf(
-                SpeechEngineState.READY, SpeechEngineState.SPEAKING, SpeechEngineState.QUEUED)) {
+        if (plankMeasuring && display.phaseScope != null && plankStartScope != display.phaseScope) {
+            plankStartScope = display.phaseScope
             policy.suspendAt(display.analysisFrameKey)
-            engine.stop()
-            if (engine.speak(phaseCue.text)) { spokenPhase = phaseCue.key; phaseInFlight = true }
+            if (engineState == SpeechEngineState.SPEAKING || engineState == SpeechEngineState.QUEUED) {
+                engine.stop()
+                return@LaunchedEffect
+            }
+        }
+        val now = SystemClock.elapsedRealtime()
+        val cameraCue = phaseCue?.key?.endsWith("/CAMERA") == true
+        val cameraAllowed = !cameraCue || (phaseCue?.key != spokenCameraGuide &&
+            cameraGuideRepeat.allows("camera", now))
+        if (phaseCue != null && phaseCue.key != spokenPhase && cameraAllowed) {
+            if (engineState != SpeechEngineState.READY || betweenUtterances) return@LaunchedEffect
+            policy.suspendAt(display.analysisFrameKey)
+            if (engine.speak(phaseCue.text)) {
+                spokenPhase = phaseCue.key
+                if (cameraCue) {
+                    spokenCameraGuide = phaseCue.key
+                    cameraGuideRepeat.record("camera", now)
+                }
+                if (display.readiness != null) {
+                    coachAllowed = false
+                    lastUtteranceAt = SystemClock.elapsedRealtime()
+                }
+            }
             return@LaunchedEffect
         }
-        if (phaseInFlight) {
-            if (engineState in setOf(SpeechEngineState.READY, SpeechEngineState.UNAVAILABLE)) phaseInFlight = false
-            else return@LaunchedEffect
+        val ready = engineState == SpeechEngineState.READY && coachAllowed && !betweenUtterances
+        val count = display.acceptedRepetition ?: 0
+        if (ready && display.progress == com.scare.app.session.WorkoutSessionProgress.MEASURING && count > spokenRep) {
+            if (engine.speak("$count 회")) {
+                spokenRep = count
+                coachAllowed = false
+                lastUtteranceAt = SystemClock.elapsedRealtime()
+                return@LaunchedEffect
+            }
         }
-        val ready = engineState == SpeechEngineState.READY
-        when (policy.update(command, display.analysisFrameKey, display.showsCurrentAnalysis && foreground && settings.state.value.loaded && settings.state.value.enabled, ready)) {
-            SpeechAction.SPEAK -> if (phrase != null) engine.speak(phrase)
-            SpeechAction.STOP -> engine.stop()
+        val canCoach = ready && command != null && postureRepeat.allows(command.code, now)
+        when (policy.update(command, display.analysisFrameKey, display.showsCurrentAnalysis && foreground && settings.state.value.loaded && settings.state.value.enabled, canCoach)) {
+            SpeechAction.SPEAK -> if (phrase != null && engine.speak(phrase) && display.readiness != null) {
+                command?.let { postureRepeat.record(it.code, now) }
+                coachAllowed = false
+                lastUtteranceAt = SystemClock.elapsedRealtime()
+            }
+            SpeechAction.STOP -> if (display.progress != com.scare.app.session.WorkoutSessionProgress.MEASURING) engine.stop()
             SpeechAction.NONE -> Unit
         }
     }
@@ -136,8 +202,9 @@ internal fun rememberLiveVoice(display: LiveDisplay): LiveVoice {
 }
 
 @Composable
-internal fun WorkoutCompletionSpeech(identity: String) {
+internal fun WorkoutCompletionSpeech(identity: String, finalSetRepetitions: Int? = null) {
     rememberLiveVoice(LiveDisplay(R.string.live_unavailable, R.string.live_unavailable,
         R.string.live_unavailable, com.scare.app.ui.components.ScareVisualTone.Neutral, emptyList(),
-        progress = com.scare.app.session.WorkoutSessionProgress.FINISHED, phaseScope = identity))
+        progress = com.scare.app.session.WorkoutSessionProgress.FINISHED, phaseScope = identity,
+        acceptedRepetition = finalSetRepetitions))
 }

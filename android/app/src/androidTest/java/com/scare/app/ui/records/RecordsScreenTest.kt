@@ -70,7 +70,8 @@ class RecordsScreenTest {
         compose.onNodeWithContentDescription("이전 주").performClick()
         compose.onNodeWithContentDescription("다음 주").performClick()
         (listOf<ExerciseType?>(null) + ExerciseType.entries).forEach { type ->
-            compose.onNodeWithTag("records_filter_${type?.name ?: "ALL"}").performScrollTo().performClick().assertIsSelected()
+            compose.onNodeWithTag("records_filters").performScrollTo().performClick()
+            compose.onNodeWithTag("records_filter_${type?.name ?: "ALL"}").performClick().assertDoesNotExist()
         }
         compose.onNodeWithText("5회").assertExists(); compose.onNodeWithText("14세트").assertExists()
         compose.onNodeWithText("100회").assertExists()
@@ -146,7 +147,9 @@ class RecordsScreenTest {
     }
     @Test fun smallWeeklyFiltersAndBackStayReachable() {
         compose.setContent { ScareTheme { SmallHost { WeeklyAnalysisScreen(RecordsTestFixture.weekly(), {}, {}, {}, {}) } } }
-        compose.onNodeWithTag("records_filter_PLANK").performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithTag("records_filters").performScrollTo().assertIsDisplayed()
+            .assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithTag("records_filter_PLANK").assertIsDisplayed().performClick()
         compose.onNodeWithText("이번 주 코칭").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("records_back").performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
     }

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.graphics.toPixelMap
 import com.scare.app.ui.theme.ScareBackground
 import com.scare.app.ui.exercise.live.revealLiveElement
@@ -25,6 +26,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.test.espresso.Espresso
 import com.scare.app.analysis.common.ExerciseType
+import com.scare.app.analysis.common.CameraView
 import com.scare.app.analysis.common.PoseTrackingStatus
 import com.scare.app.pose.PoseFrame
 import com.scare.app.pose.PoseInputToken
@@ -130,6 +132,27 @@ class ExerciseNavigationTest {
     @Test fun pushUpSelectionCreatesOnlyPushUpAndRoutesItsCameraInput() = verifySelection(ExerciseType.PUSH_UP, "Push-up")
     @Test fun plankSelectionCreatesOnlyPlankAndRoutesItsCameraInput() = verifySelection(ExerciseType.PLANK, "Plank")
 
+    @Test fun squatSetupOnlyShowsTheLockedSideDirection() {
+        show()
+        openSetup(ExerciseType.SQUAT)
+        compose.onNodeWithTag("workout_camera_side_only").performScrollTo().assertIsSelected().assertIsNotEnabled()
+        compose.onNodeWithTag("squat_camera_auto").assertDoesNotExist()
+        compose.onNodeWithTag("squat_camera_front").assertDoesNotExist()
+        compose.onNodeWithTag("exercise_goal_start").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(CameraView.SIDE, navigation.sessionEntry?.selectedView) }
+        compose.onNodeWithText("선택한 방향 · 측면").assertExists()
+    }
+
+    @Test fun otherWorkoutSetupsShowTheSideDirectionAsLocked() {
+        show()
+        for (type in listOf(ExerciseType.LUNGE, ExerciseType.PUSH_UP, ExerciseType.PLANK)) {
+            openSetup(type)
+            compose.onNodeWithTag("workout_camera_side_only").performScrollTo().assertIsSelected().assertIsNotEnabled()
+            compose.onNodeWithTag("squat_camera_front").assertDoesNotExist()
+            compose.runOnIdle { check(navigation.backBeforeSession()); check(navigation.backBeforeSession()) }
+        }
+    }
+
     private fun verifySelection(type: ExerciseType, label: String) {
         show()
         startFromSelection(type)
@@ -228,7 +251,13 @@ class ExerciseNavigationTest {
         compose.onNodeWithTag("live_action_CONFIRM_DISCARD").revealLiveElement().performClick()
         val boundary = compose.onNodeWithTag("session_boundary").captureToImage().toPixelMap()
         assertEquals(ScareBackground, boundary[2, 2])
-        compose.onNodeWithTag("session_return").assertIsEnabled().performClick()
+        val footer = compose.onNodeWithTag("session_return")
+        val buttonBounds = footer.getUnclippedBoundsInRoot()
+        val screenBounds = compose.onNodeWithTag("session_boundary").getUnclippedBoundsInRoot()
+        assertTrue(buttonBounds.top.value > (screenBounds.top.value + screenBounds.bottom.value) / 2f)
+        assertEquals((screenBounds.left.value + screenBounds.right.value) / 2f,
+            (buttonBounds.left.value + buttonBounds.right.value) / 2f, 1f)
+        footer.assertIsEnabled().performClick()
         compose.onNodeWithText("어떤 운동을 할까요?").assertExists()
         startFromSelection(ExerciseType.LUNGE)
         compose.onNodeWithTag("live_action_START").assertDoesNotExist()
@@ -257,9 +286,13 @@ class ExerciseNavigationTest {
         }
     }
 
-    private fun startFromSelection(type: ExerciseType) {
+    private fun openSetup(type: ExerciseType) {
         compose.onNodeWithTag("exercise_card_${type.name}").performScrollTo().performClick()
         compose.onNodeWithTag("exercise_detail_continue").assertIsEnabled().performClick()
+    }
+
+    private fun startFromSelection(type: ExerciseType) {
+        openSetup(type)
         if (type != ExerciseType.PLANK) {
             compose.onNodeWithContentDescription("목표 횟수").performScrollTo().performTextReplacement("12")
             compose.onNodeWithContentDescription("목표 세트").performScrollTo().performTextReplacement("4")

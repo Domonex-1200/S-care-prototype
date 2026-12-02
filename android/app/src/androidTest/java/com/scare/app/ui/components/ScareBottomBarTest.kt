@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.scare.app.ui.my.LocalProfilePhoto
 import com.scare.app.ui.theme.ScareTheme
 import java.io.File
 import org.junit.Assert.*
@@ -27,8 +29,26 @@ import org.junit.Test
 class ScareBottomBarTest {
     @get:Rule val compose = createComposeRule()
     private val labels = listOf("홈", "운동", "기록", "AI 코치", "마이")
-    private val tabs = ScareBottomTab.entries
+    private val tabs = ScareBottomTab.entries.filter { it != ScareBottomTab.Management }
     private val tabRole = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+
+    @Test fun myTabShowsOnlyTheCurrentProfilePhotoAndKeepsItsLabel() {
+        val picture = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888).asImageBitmap()
+        val photo = mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(picture)
+        val icon = compose.onNodeWithTag("my_tab_profile_photo", useUnmergedTree = true)
+        compose.setContent {
+            ScareTheme {
+                CompositionLocalProvider(LocalProfilePhoto provides photo.value) {
+                    ScareBottomBar(ScareBottomTab.Home, {}, enabledTabs = setOf(ScareBottomTab.My))
+                }
+            }
+        }
+        icon.assertIsDisplayed()
+        compose.onNodeWithText("마이").assertIsDisplayed().assertIsEnabled()
+        compose.runOnIdle { photo.value = null }
+        icon.assertDoesNotExist()
+        compose.onNodeWithText("마이").assertIsDisplayed().assertIsEnabled()
+    }
 
     @Test fun fiveTabsHaveFinalOrderAndOnlyImplementedTabsEmitOneCallbackPerClick() {
         val calls = mutableListOf<ScareBottomTab>()

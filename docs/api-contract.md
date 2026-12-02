@@ -8,6 +8,8 @@
 
 # S-care API Contract
 
+> 2026-11-19 시제품 업그레이드 브랜치: 가입 코드 발송의 204 상태를 유지하고 시간 헤더를 추가한다. 비밀번호 복구의 공개 요청경로 2개, 소유자 전용 기록 점수·상세 옵트인 필드를 추가한다. 루틴 경로는 프로젝트 범위에서 제외한다. 정확한 형식과 호환성은 [업그레이드 안내](prototype-upgrade-2026-11-19.ko.md)를 본다.
+
 > 2026-11-17 Cloud 배포 준비: `GET /status/live`는 인증 없이 `200 {"status":"UP"}`만 반환하는 프로세스 상태 경로입니다. DB·SMTP·AI 종합 상태를 보장하지 않습니다. 기존 사용자 API 계약은 유지하며, GCP 프로필에서는 Swagger/OpenAPI 제공을 비활성화합니다. [배포 안내](gcp-deployment.ko.md).
 
 이 문서는 S-care Android Application과 Backend 사이의
@@ -1655,6 +1657,27 @@ TBD 항목은 AI Agent가 임의로 확정하지 않는다.
 | POST /api/v1/auth/reissue | refreshToken | 200 새 accessToken/refreshToken/tokenType |
 | POST /api/v1/auth/logout | refreshToken | 204, 해당 Refresh Token 삭제 |
 
+시제품 업데이트에서는 `POST /api/v1/auth/login`에 선택 필드 `rememberSession`을 추가한다.
+값을 생략하면 기존 갱신 토큰 만료가 적용된다. `true`이면 첫 로그인부터 최대 7일이며 재발급으로 마감이 연장되지 않는다.
+Android는 자동 로그인을 선택했을 때만 갱신 토큰을 Android Keystore로 암호화해 기기에 저장한다.
+로그아웃, 비밀번호 변경, 계정 탈퇴는 저장된 자동 로그인 정보를 지운다.
+이미 가입된 이메일은 대소문자와 관계없이 가입용 코드 발송·확인·최종 가입 단계에서 `409 USER_ALREADY_EXISTS`를 반환한다. 이 응답의 발송 요청은 메일을 보내지 않는다.
+V3.2의 새 가입 비밀번호는 6~72자의 공백 없는 ASCII이며 영문 대문자·숫자·특수문자를 각각 하나 이상 포함해야 한다. 위반하면 기존 오류 규격인 `400 VALIDATION_ERROR`를 반환한다. 기존 비밀번호 해시와 로그인·비밀번호 변경 규칙은 그대로 적용된다.
+
+### 신체 변화 기록
+
+모든 경로의 공통 접두사는 `/api/v1/users/me/body-measurements`다. 로그인한 사용자 ID는 인증에서 가져온다. `date`는 ISO 날짜이며 `weightKg`, `muscleKg`, `bodyFatPercent` 중 하나 이상을 입력한다. 입력하지 않은 값은 null이다. 몸무게·근육량은 0 초과~1000 kg, 체지방률은 0~100%다.
+
+| 메서드·경로 | 동작 |
+| --- | --- |
+| GET | 본인 기록을 날짜 오름차순으로 조회한다. |
+| POST | 날짜별 기록을 추가한다. 같은 날짜가 있으면 409를 반환한다. |
+| PUT `/{date}` | 기존 날짜의 기록을 수정한다. 요청의 날짜를 바꿀 수 있으며, 기존 기록이 없으면 404, 이동할 날짜가 이미 있으면 409다. |
+| DELETE `/{date}` | 그날의 본인 기록을 지우고 204를 반환한다. 이미 지워진 날도 204다. |
+| POST `/import` | `{"records":[...]}`를 최대 200건까지 한 번에 받는다. 서버에 없는 날짜만 저장하고 204를 반환한다. |
+
+Flyway V6가 기존 PostgreSQL에 새 테이블을 생성한다. 계정과 날짜의 조합은 유일하며, 탈퇴 때 해당 계정의 신체 변화 기록을 삭제한다. 프로필의 키·체중, 운동 기록, AI 피드백에 사용하는 측정값 계약은 기존 경로를 따른다.
+
 AuthController의 경로는 SecurityConfig에서 공개되지만 재발급/로그아웃은 body Refresh Token 검증을 한다.
 가입·로그인은 이메일/비밀번호를 사용하며, 개발 이메일 코드는 실제 발송 대신 로그로 제공한다.
 현재 Backend Access Token 15분 / Refresh Token 30분, Rotation은 조건부 삭제로 단일 성공을 제한한다.
@@ -1715,8 +1738,12 @@ DELETE /users/me → Body 없음·204다. 모두 Bearer 인증이 필요하다.
 이 절은 `feature/postgresql-team-migrations`의 백엔드 구현·검증 결과를 기록한 문서 보완이며, 해당 구현이 main에 포함되었음을 뜻하지 않는다. 사용자 후속 지시로 기존 후보를 백엔드 구현 기준으로 채택했다. Android 구현 완료나 `pilot-1`의 운영 채점 승인을 의미하지 않는다. 아래 확장은 §44 기존 기록 필드/score/후보 키 계약을 보존한다.
 
 - POST `/api/v1/exercise-records`에 선택 객체 `poseMeasurements` 추가. 생략/null은 기존 동작이다. 객체가 있으면 기존 검토 구현 `sessionDetails`의 세트/목표/종료 사유가 필요하다. 유효하지 않은 객체·유형·각도·번호·실적 불일치는 400 `VALIDATION_ERROR`.
+- `sessionDetails.timing`은 시제품의 선택 필드다. 값이 있으면 `elapsedMs`는 기존 `durationMs`와 같으며 `0 ≤ activeMs ≤ activeWithRestMs ≤ elapsedMs`를 만족해야 한다. 세 값은 기기의 단조 시계로 계산한다. 전체 경과는 운동 화면을 시작한 뒤 마칠 때까지, 실제 운동은 측정 중인 구간, 운동과 휴식은 측정 구간과 세트 사이 휴식 구간의 합이다. 이전 기록은 이 값 없이 읽을 수 있다.
+- 세트 사이에 종료한 시제품 기록은 기존 `PARTIAL_RECORD_SAVED`를 사용한다. `goal`에는 처음 목표를, `sets`에는 완료한 세트만 저장한다.
 - 정상 완료+측정 객체의 기록 저장과 평가 작업 접수는 같은 트랜잭션. 기록별 평가 작업 PK로 한 건만 존재한다. 같은 `X-Candidate-Id`/본문은 같은 recordId, 측정만 다른 본문도 기존 409 충돌이다. 기존 POST 성공 응답 필드는 유지하며 서버 자세 점수를 기존 score에 덮어쓰지 않는다.
 - GET `/api/v1/exercise-records/{recordId}/pose-evaluation`: Bearer/ACTIVE/소유자 검사. 타인/없는 기록은 기존 404, 잘못된 번호는 400. 200의 필드는 recordId/evaluationStatus/rubricVersion/approval/score/sets/aiStatus/promptVersion/summary/feedback.
+- V3.5의 `includeAnalysis=true`는 세트별 `repetitionScores`에 평가된 회차 번호와 점수를 담는다. 각 항목에는 점수와 참고 각도 범위가 포함된다. 측정이 부족한 회차는 목록에 없다. 기존 클라이언트는 추가 필드를 무시할 수 있다.
+- V3.6은 기록 저장 요청에 선택적으로 `poseViewMeasurements`를 보낸다. `schemaVersion: 2`에서 반복 운동은 회차마다, 유지 운동은 세트마다 `cameraView`가 있다. 측면은 기존 관절 각도, 정면 스쿼트는 무릎 안쪽 움직임과 좌우 차이만 담는다. 반측면·방향 미확인·유지 중 시점 변경은 자세 점수에서 제외한다. 분석 응답의 `viewScores`는 방향별 평가 수와 참고 점수, 세트의 `cameraViews` 또는 `cameraView`는 측정 방향을 설명한다. 서로 다른 기준의 점수는 나누어 표시한다.
 - 평가 상태: QUEUED/RUNNING/READY/INSUFFICIENT_MEASUREMENTS/NOT_APPLICABLE/AWAITING_RULE_APPROVAL/FAILED/CANCELLED. 측정 없음·중간 종료는 NOT_APPLICABLE이며 평가 행을 만들지 않는다. 연결된 측정이 있는 과거 정상 완료 기록은 최초 GET에서 접수한다.
 - `pilot-1`은 검증 전용, approval=UNAPPROVED_PILOT. `pose.evaluation.pilot-enabled` 기본 false. 검증 true 환경에서만 파일럿 점수를 계산한다. 점수 부족은 null이다. 실사용자용 운영 외부 AI provider는 없으며, 지정 합성 계정·고정 fixture에 제한된 로컬 실호출 provider로 검증했다.
 - `sets`는 인정/평가 반복 수 또는 인정 유지 시간과 관측 evidence를 포함한다. feedback은 kind/evidenceIds/message이며 한국어 사실/개선 조언은 검증된 관측을 기준으로 조립한다.
@@ -1733,3 +1760,26 @@ POST/GET·소유권·후보 키 계약은 유지한다. promptVersion은 `pose-k
 2026-11-13 23:07 KST, 합성 운동 데이터로 티그리스 AI+ 백엔드 실호출 검증을 완료했다. 사용자가 확인한 서버 로그는 **HTTP 200**, `model=gpt-6-astra`, `prompt=pose-ko-2`, `state=READY`이며, 검증 스크립트는 **`aiStatus=READY`**, **`sameRecordId=true`**를 반환했다. 합성 데이터 실호출 성공과 READY 결과의 동일 `recordId` 조회를 확인했다. 근거: [검증 기록의 AI+ 합성 데이터 실호출 검증](https://github.com/IK-DWI/S-care/blob/ecb08946a6f5c23ad8603cd69e8429b61151694e/backend/docs/pose-feedback-verification.md#ai-합성-데이터-실호출-검증--2026-11-13-2307-kst). 이번 문서 보완에서는 실호출·검증 스크립트를 재실행하지 않았다.
 
 Android 실기기의 측정·DTO 전송·결과 표시를 포함한 서버 연동 검증은 아직이며 다음 검증 단계다. 실사용자 외부 전송을 위한 영속 동의·철회·삭제와 운영 채점 기준 승인은 후속 범위로 유지한다. 합성 실호출 성공이 해당 검증·승인을 의미하지 않는다.
+
+
+## Google 로그인
+
+- `POST /api/v1/auth/google`는 Google `idToken`을 받아 검증하고 기존 S-care 토큰 응답을 반환한다. Google 서명, 발급자, 대상, 유효기간 및 확인된 이메일을 검사한다. 회원 식별 기준은 Google `sub`다.
+- 같은 이메일의 기존 계정은 `409 GOOGLE_LINK_REQUIRED`를 반환한다. Gmail 또는 Workspace 주소가 처음 등록될 때는 새 S-care 계정을 만든다.
+- `POST /api/v1/users/me/google`는 기존 S-care 인증과 같은 이메일의 검증된 Google `idToken`을 요구한다. 성공 시 같은 사용자 ID의 프로필을 200으로 반환한다. 반복 연결은 같은 주체에 한해 성공하고 불일치에는 `409 GOOGLE_LINK_CONFLICT`를 반환한다.
+- 비밀번호가 등록된 기존 계정은 연결 이후에도 비밀번호 로그인·복구를 이용한다. 기존 사용자 테이블의 종류와 외부 식별자 열을 사용한다.
+- 배포 시 동일한 Google **웹 애플리케이션 OAuth 클라이언트 ID**를 Android 빌드와 백엔드의 `SCARE_GOOGLE_CLIENT_ID`에 주입한다. 같은 Cloud 프로젝트에 패키지 `com.scare.app`과 배포 서명의 SHA-1로 등록한 Android OAuth 클라이언트도 필요하다. ID가 비어 있으면 로그인 버튼을 표시하지 않고 서버는 Google 요청에 503을 반환한다.
+
+
+## 식사 기록
+
+- `GET /api/v1/users/me/meal-diary`는 로그인한 회원의 `{revision, diary}`를 반환한다. 식단 목표, 제외 식재료, 섭취 기록과 섭취 기록을 완료한 날짜가 포함된다. 초기 버전은 0이다.
+- `PUT /api/v1/users/me/meal-diary`에 조회한 `revision`과 수정한 `diary`를 보낸다. 이미 저장된 것과 동일한 내용은 현재 버전을 반환한다. 다른 기기가 먼저 수정한 내용과 충돌하면 `409 MEAL_DIARY_CHANGED`를 반환한다.
+- `POST /api/v1/users/me/meal-diary/import`는 기존 앱의 로컬 데이터를 `importId`와 함께 전송한다. 같은 가져오기 ID는 한 번만 적용하고 기존 서버 항목은 UUID 기준으로 유지한다. 같은 날짜에 새 식사가 합쳐지면 하루 완료 상태를 다시 확인한다.
+
+### 프로필 사진
+
+- `GET /api/v1/users/me/profile-photo`는 로그인한 계정의 사진을 `200 {"imageBase64":"..."}`로 반환한다. 사진이 없으면 `204`다. 응답은 캐시하지 않는다.
+- `PUT /api/v1/users/me/profile-photo`에 `{"imageBase64":"..."}`를 보내면 사진을 새로 저장하거나 교체한다. JPEG의 긴 변은 최대 512px, 디코딩한 파일은 최대 512KiB다. 성공은 `204`, 지원하지 않는 형식 또는 크기는 `400`, 용량 초과는 `413`이다. Android의 사진 선택 원본은 최대 15MB다.
+- `DELETE /api/v1/users/me/profile-photo`는 사진을 지우고 `204`를 반환한다. 회원 탈퇴 시에도 사진을 삭제한다. 세 경로 모두 Bearer 인증을 사용한다.
+- `day`와 `completeDays`는 1970-01-01을 0으로 한 로컬 날짜 숫자다. 식사 UUID와 계정은 별개이며 서버는 인증 정보에서 계정을 결정한다. 회원 탈퇴 시 서버의 식사 기록을 삭제한다.

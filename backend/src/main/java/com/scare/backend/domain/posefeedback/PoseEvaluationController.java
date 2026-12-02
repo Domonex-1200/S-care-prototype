@@ -11,8 +11,9 @@ public class PoseEvaluationController {
     private final PoseEvaluationService service;
     public PoseEvaluationController(PoseEvaluationService service) { this.service = service; }
     @GetMapping("/{recordId}/pose-evaluation")
-    public PoseEvaluationResponse get(@AuthenticationPrincipal JwtPrincipal principal, @PathVariable String recordId) {
-        try { return service.get(principal, Long.parseLong(recordId)); }
+    public PoseEvaluationResponse get(@AuthenticationPrincipal JwtPrincipal principal, @PathVariable String recordId,
+            @RequestParam(defaultValue = "false") boolean includeAnalysis) {
+        try { return service.get(principal, Long.parseLong(recordId), includeAnalysis); }
         catch (NumberFormatException e) { throw new ApiException(ErrorCode.VALIDATION_ERROR); }
     }
     @PostMapping("/{recordId}/pose-evaluation")

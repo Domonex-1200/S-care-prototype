@@ -5,14 +5,19 @@ import com.scare.app.analysis.common.BodyPart
 import com.scare.app.analysis.common.ExerciseAnalyzer
 import com.scare.app.analysis.common.ExerciseType
 import com.scare.app.analysis.common.FeedbackSeverity
+import com.scare.app.analysis.common.FootSupport
 import com.scare.app.analysis.common.FrameAnalysisResult
 import com.scare.app.analysis.common.MeasuredSide
+import com.scare.app.analysis.common.MotionObservation
 import com.scare.app.analysis.common.PoseAngle
 import com.scare.app.analysis.common.PoseAngleSample
 import com.scare.app.analysis.common.PoseQualityEvaluator
 import com.scare.app.analysis.common.PoseQualityThresholds
 import com.scare.app.analysis.common.PoseTrackingStatus
 import com.scare.app.analysis.common.PostureFeedback
+import com.scare.app.analysis.common.RepetitionMotionEvidence
+import com.scare.app.analysis.common.RepetitionRejection
+import com.scare.app.analysis.common.inImage
 import com.scare.app.pose.PoseFrame
 import com.scare.app.pose.PoseLandmark
 import com.scare.app.pose.PosePoint
@@ -35,10 +40,18 @@ class SquatAnalyzer(
     private var isReadyForRepetition: Boolean = false
 
     private var selectedSide: SquatSide? = null
+    private val motion = thresholds.motion?.let(::RepetitionMotionEvidence)
+    private var heelReference: MotionObservation? = null
+    private var lastRaisedHeelMs: Long? = null
+    private var confirmedHeelLift = false
+    private val bottomLimit = thresholds.kneeBottomMaxDeg + (thresholds.motion?.depthToleranceDeg ?: 0.0)
+    internal var repetitionRejection: RepetitionRejection? = null
+        private set
 
     override fun analyze(frame: PoseFrame): FrameAnalysisResult = analyze(frame, null)
 
-    internal fun analyze(frame: PoseFrame, measure: ((PoseAngleSample) -> Unit)?): FrameAnalysisResult {
+    internal fun analyze(frame: PoseFrame, measure: ((PoseAngleSample) -> Unit)?, assessHeel: Boolean = true): FrameAnalysisResult {
+        repetitionRejection = null
 
         if (frame.points.isEmpty()) {
             return trackingFailureResult(
@@ -47,8 +60,13 @@ class SquatAnalyzer(
             )
         }
 
+        val selected = selectedSide
         val side =
-            selectedSide
+            selected?.takeUnless {
+                thresholds.motion != null && currentPhase == SquatPhase.TOP &&
+                    PoseQualityEvaluator.evaluate(frame, SquatPoseRequirements.forSide(it), poseQualityThresholds) !=
+                    PoseTrackingStatus.TRACKING
+            }
                 ?: selectInitialSide(frame)
                 ?: return trackingFailureResult(
                     frame = frame,
@@ -74,8 +92,10 @@ class SquatAnalyzer(
             )
         }
 
-        if (selectedSide == null) {
+        if (selectedSide != side) {
             selectedSide = side
+            isReadyForRepetition = false
+            motion?.clear()
         }
 
         val angles =
@@ -107,6 +127,7 @@ class SquatAnalyzer(
             ) {
                 isReadyForRepetition = true
                 currentPhase = SquatPhase.TOP
+                startMotion(angles.motion, assessHeel)
             }
 
             return FrameAnalysisResult(
@@ -129,16 +150,32 @@ class SquatAnalyzer(
         val previousPhase =
             currentPhase
 
-        updatePhase(
-            kneeAngle = kneeAngle
-        )
+        angles.motion?.let { motion?.observe(it, kneeAngle <= bottomLimit) }
+        val completed = updatePhase(kneeAngle)
+        if (completed) {
+            repetitionRejection = if (motion == null) null
+                else if (angles.motion == null) RepetitionRejection.OBSERVATION_GAP
+                else motion.rejectionAt(angles.motion)
+            if (repetitionRejection == null) repetitionCount++
+        } else if (previousPhase == SquatPhase.DESCENDING && currentPhase == SquatPhase.TOP) {
+            repetitionRejection = RepetitionRejection.DEPTH_OR_BEND
+        }
+        if (currentPhase != SquatPhase.TOP) observeHeel(angles.motion.takeIf { assessHeel })
+        val heelLiftOnAcceptedRep = completed && repetitionRejection == null && confirmedHeelLift
+        if (currentPhase == SquatPhase.TOP) startMotion(angles.motion, assessHeel)
 
         val feedback =
             evaluateFeedback(
                 previousPhase = previousPhase,
                 currentPhase = currentPhase,
                 angles = angles
-            )
+            ).toMutableList()
+        if (heelLiftOnAcceptedRep) {
+            feedback += PostureFeedback(SquatFeedbackCode.HEEL_LIFT, FeedbackSeverity.WARNING, BodyPart.ANKLE)
+        }
+        if (completed && repetitionRejection != null) {
+            feedback += PostureFeedback(SquatFeedbackCode.MOTION_NOT_VERIFIED, FeedbackSeverity.WARNING, BodyPart.HIP)
+        }
 
         return FrameAnalysisResult(
             exerciseType = exerciseType,
@@ -157,6 +194,32 @@ class SquatAnalyzer(
         repetitionCount = 0
         isReadyForRepetition = false
         selectedSide = null
+        motion?.clear()
+        heelReference = null
+        lastRaisedHeelMs = null
+        confirmedHeelLift = false
+    }
+
+    private fun startMotion(observation: MotionObservation?, assessHeel: Boolean) {
+        observation?.let { motion?.start(it) } ?: motion?.clear()
+        heelReference = observation.takeIf { assessHeel }
+        lastRaisedHeelMs = null
+        confirmedHeelLift = false
+    }
+
+    private fun observeHeel(observation: MotionObservation?) {
+        val reference = heelReference ?: return
+        val ratio = thresholds.heelLiftTravelRatio ?: return
+        val gapLimit = thresholds.motion?.maximumFrameGapMs ?: return
+        val base = reference.footSupport?.heelHeight
+        val height = observation?.footSupport?.heelHeight
+        if (base == null || height == null || height - base < reference.bodyScale * ratio) {
+            lastRaisedHeelMs = null
+            return
+        }
+        val timestamp = checkNotNull(observation).timestampMs
+        if (lastRaisedHeelMs?.let { timestamp - it in 1..gapLimit } == true) confirmedHeelLift = true
+        lastRaisedHeelMs = timestamp
     }
 
     private fun selectInitialSide(
@@ -250,67 +313,15 @@ class SquatAnalyzer(
         }
     }
 
-    private fun updatePhase(
-        kneeAngle: Double
-    ) {
-        when (currentPhase) {
-
-            SquatPhase.TOP -> {
-                if (
-                    kneeAngle <
-                    thresholds.kneeTopMinDeg
-                ) {
-                    currentPhase =
-                        SquatPhase.DESCENDING
-                }
-            }
-
-            SquatPhase.DESCENDING -> {
-                when {
-                    kneeAngle <=
-                            thresholds.kneeBottomMaxDeg -> {
-                        currentPhase =
-                            SquatPhase.BOTTOM
-                    }
-
-                    kneeAngle >=
-                            thresholds.kneeTopMinDeg -> {
-                        currentPhase =
-                            SquatPhase.TOP
-                    }
-                }
-            }
-
-            SquatPhase.BOTTOM -> {
-                if (
-                    kneeAngle >
-                    thresholds.kneeBottomMaxDeg
-                ) {
-                    currentPhase =
-                        SquatPhase.ASCENDING
-                }
-            }
-
-            SquatPhase.ASCENDING -> {
-                when {
-                    kneeAngle >=
-                            thresholds.kneeTopMinDeg -> {
-
-                        repetitionCount += 1
-
-                        currentPhase =
-                            SquatPhase.TOP
-                    }
-
-                    kneeAngle <=
-                            thresholds.kneeBottomMaxDeg -> {
-
-                        currentPhase =
-                            SquatPhase.BOTTOM
-                    }
-                }
-            }
+    private fun updatePhase(kneeAngle: Double): Boolean {
+        val passedBottom = currentPhase == SquatPhase.BOTTOM || currentPhase == SquatPhase.ASCENDING
+        currentPhase = when {
+            kneeAngle <= bottomLimit -> SquatPhase.BOTTOM
+            kneeAngle >= thresholds.kneeTopMinDeg -> SquatPhase.TOP
+            passedBottom -> SquatPhase.ASCENDING
+            else -> SquatPhase.DESCENDING
         }
+        return passedBottom && currentPhase == SquatPhase.TOP
     }
 
     private fun evaluateFeedback(
@@ -436,8 +447,20 @@ class SquatAnalyzer(
             hipAngle = hipAngle,
             trunkInclination =
                 trunkInclination,
-            shankInclination =
-                shankInclination
+            shankInclination = shankInclination,
+            motion = thresholds.motion?.let {
+                val hip = points.hip.inImage(frame)
+                val knee = points.knee.inImage(frame)
+                val ankle = points.ankle.inImage(frame)
+                val left = side == SquatSide.LEFT
+                val heel = frame.points[if (left) PoseLandmark.LEFT_HEEL else PoseLandmark.RIGHT_HEEL]
+                    ?.takeIf { PoseQualityEvaluator.usable(it, poseQualityThresholds) }
+                val toe = frame.points[if (left) PoseLandmark.LEFT_FOOT_INDEX else PoseLandmark.RIGHT_FOOT_INDEX]
+                    ?.takeIf { PoseQualityEvaluator.usable(it, poseQualityThresholds) }
+                val foot = toe?.let { FootSupport(heel?.inImage(frame), it.inImage(frame)) }
+                MotionObservation(frame.timestampMs, hip, ankle, null, hip.distanceTo(knee) + knee.distanceTo(ankle),
+                    footSupport = foot)
+            }
         )
     }
 
@@ -566,7 +589,8 @@ class SquatAnalyzer(
         val kneeAngle: Double,
         val hipAngle: Double,
         val trunkInclination: Double,
-        val shankInclination: Double
+        val shankInclination: Double,
+        val motion: MotionObservation?
     ) {
 
         val trunkShankDifference: Double

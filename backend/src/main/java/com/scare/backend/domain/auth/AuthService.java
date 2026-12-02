@@ -56,6 +56,7 @@ public class AuthService {
     public void sendCode(EmailSendCodeRequest request) {
         String email = EmailVerificationTransactions.normalize(request.email());
         String code = emailTransactions.execute(email, () -> {
+            requireUnregisteredEmail(email);
             var previous = verifications.findFirstByEmailOrderByIdDesc(email);
             previous.ifPresent(verification -> {
                 Instant allowedAt = verification.getCreatedAt().toInstant(ZoneOffset.UTC)
@@ -78,11 +79,14 @@ public class AuthService {
         delivery.afterCommit(email, code);
     }
 
+    public EmailVerificationProperties verificationPolicy() { return policy; }
+
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public EmailVerifyCodeResponse verifyCode(EmailVerifyCodeRequest request) {
         String email = EmailVerificationTransactions.normalize(request.email());
         // Return the failure from the transaction so failed-attempt updates COMMIT before throwing.
         VerificationOutcome outcome = emailTransactions.execute(email, () -> {
+            requireUnregisteredEmail(email);
             EmailVerificationEntity verification = latestVerification(email);
             requireUnexpiredVerification(verification);
             if (verification.getFailedAttempts() >= 5) return new VerificationOutcome(null, ErrorCode.EMAIL_VERIFICATION_LOCKED);
@@ -120,8 +124,9 @@ public class AuthService {
         if (password == null || password.isBlank()) {
             throw new ApiException(ErrorCode.VALIDATION_ERROR, "Password is required.");
         }
-        if (users.existsByEmail(email)) {
-            throw duplicateUser();
+        requireUnregisteredEmail(email);
+        if (!PasswordPolicy.validForSignup(password)) {
+            throw new ApiException(ErrorCode.VALIDATION_ERROR, PasswordPolicy.SIGNUP_MESSAGE);
         }
         EmailVerificationEntity verification = latestVerification(email);
         requireUnexpiredVerification(verification);
@@ -130,9 +135,6 @@ public class AuthService {
                 || !java.security.MessageDigest.isEqual(ticketHash(ticket).getBytes(java.nio.charset.StandardCharsets.UTF_8),
                         verification.getVerificationTicketHash().getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
             throw new ApiException(ErrorCode.EMAIL_NOT_VERIFIED);
-        }
-        if (PasswordPolicy.exceedsBcryptLimit(password)) {
-            throw new ApiException(ErrorCode.VALIDATION_ERROR, "Password exceeds the BCrypt byte limit.");
         }
         UserEntity user = new UserEntity(email, encoder.encode(password),
                 UserStatus.ACTIVE, Provider.LOCAL, null);
@@ -145,6 +147,10 @@ public class AuthService {
         // Remove history too: an older verified record must never become active after signup.
         verifications.deleteAllByEmail(email);
         return UserProfileResponse.from(user);
+    }
+
+    private void requireUnregisteredEmail(String email) {
+        if (users.existsByEmailIgnoreCase(email)) throw duplicateUser();
     }
 
     @Transactional
@@ -162,7 +168,50 @@ public class AuthService {
         if (!Boolean.TRUE.equals(user.getEmailVerified())) {
             throw new ApiException(HttpStatus.FORBIDDEN, ErrorCode.EMAIL_NOT_VERIFIED);
         }
-        return issueTokens(user);
+        return issueTokens(user, Boolean.TRUE.equals(request.rememberSession())
+                ? Instant.now().plus(java.time.Duration.ofDays(7)) : null);
+    }
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public TokenResponse googleLogin(GoogleIdentityVerifier.Identity identity) {
+        return emailTransactions.execute(identity.email(), () -> {
+            UserEntity user = users.findByProviderAndProviderId(Provider.GOOGLE, identity.subject()).orElse(null);
+            if (user == null) {
+                if (users.existsByEmailIgnoreCase(identity.email())) throw new ApiException(ErrorCode.GOOGLE_LINK_REQUIRED);
+                if (!identity.authoritativeEmail()) throw new ApiException(ErrorCode.GOOGLE_EMAIL_UNSUPPORTED);
+                user = new UserEntity(identity.email(), null, UserStatus.ACTIVE, Provider.GOOGLE, identity.subject());
+                user.verifyEmail();
+                try {
+                    users.saveAndFlush(user);
+                } catch (DataIntegrityViolationException conflict) {
+                    throw new ApiException(ErrorCode.GOOGLE_LINK_REQUIRED);
+                }
+            } else {
+                user = users.findForWrite(user.getId()).orElseThrow(this::invalidToken);
+            }
+            requireActiveUser(user);
+            return issueTokens(user, null);
+        });
+    }
+
+    @Transactional
+    public UserProfileResponse linkGoogle(long userId, GoogleIdentityVerifier.Identity identity) {
+        UserEntity user = users.findForWrite(userId).orElseThrow(this::invalidToken);
+        requireActiveUser(user);
+        if (user.getProvider() == Provider.GOOGLE && identity.subject().equals(user.getProviderId())) {
+            return UserProfileResponse.from(user);
+        }
+        if (user.getProvider() != Provider.LOCAL || !Boolean.TRUE.equals(user.getEmailVerified())
+                || !EmailVerificationTransactions.normalize(user.getEmail()).equals(identity.email())
+                || users.findByProviderAndProviderId(Provider.GOOGLE, identity.subject()).isPresent()) {
+            throw new ApiException(ErrorCode.GOOGLE_LINK_CONFLICT);
+        }
+        user.linkGoogle(identity.subject());
+        try {
+            return UserProfileResponse.from(users.saveAndFlush(user));
+        } catch (DataIntegrityViolationException conflict) {
+            throw new ApiException(ErrorCode.GOOGLE_LINK_CONFLICT);
+        }
     }
 
     @Transactional
@@ -182,7 +231,8 @@ public class AuthService {
         if (refreshTokens.deleteToken(stored.getId(), request.refreshToken()) != 1) {
             throw invalidToken();
         }
-        return issueTokens(user);
+        Long rememberedUntil = claims.get("rememberedUntil", Long.class);
+        return issueTokens(user, rememberedUntil == null ? null : Instant.ofEpochSecond(rememberedUntil));
     }
 
     @Transactional
@@ -208,9 +258,9 @@ public class AuthService {
         }
     }
 
-    private TokenResponse issueTokens(UserEntity user) {
+    private TokenResponse issueTokens(UserEntity user, Instant rememberedUntil) {
         String access = tokens.createAccessToken(user.getId(), user.getEmail(), user.getRole());
-        String refresh = tokens.createRefreshToken(user.getId());
+        String refresh = tokens.createRefreshToken(user.getId(), rememberedUntil);
         Instant expiry = tokens.parseRefreshToken(refresh).getExpiration().toInstant();
         refreshTokens.save(new RefreshTokenEntity(user.getId(), refresh, expiry));
         return new TokenResponse(access, refresh);

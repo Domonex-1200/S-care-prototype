@@ -18,6 +18,11 @@ enum class WorkoutPreparationReason {
     INITIAL,
     RESUME,
     NEXT_SET,
+    AUTOMATIC_NEXT_SET,
     SAVE_RETURN,
     ANALYSIS_RECOVERY
 }
+
+internal fun WorkoutPreparationReason?.usesRecoveryCountdown(): Boolean =
+    this == WorkoutPreparationReason.ANALYSIS_RECOVERY || this == WorkoutPreparationReason.RESUME ||
+        this == WorkoutPreparationReason.SAVE_RETURN

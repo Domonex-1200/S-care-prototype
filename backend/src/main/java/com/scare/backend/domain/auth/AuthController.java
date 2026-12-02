@@ -13,7 +13,11 @@ public class AuthController {
     @PostMapping("/email/send-code")
     public ResponseEntity<Void> sendCode(@Valid @RequestBody EmailSendCodeRequest request) {
         service.sendCode(request);
-        return ResponseEntity.noContent().build();
+        var policy = service.verificationPolicy();
+        return ResponseEntity.noContent()
+                .header("X-Code-Lifetime-Seconds", Long.toString(policy.codeLifetime().toSeconds()))
+                .header("X-Resend-Cooldown-Seconds", Long.toString(policy.resendCooldown().toSeconds()))
+                .build();
     }
     @PostMapping("/email/verify-code")
     public EmailVerifyCodeResponse verifyCode(@Valid @RequestBody EmailVerifyCodeRequest request) {

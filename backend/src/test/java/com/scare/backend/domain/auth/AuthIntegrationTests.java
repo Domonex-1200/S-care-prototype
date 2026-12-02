@@ -32,10 +32,12 @@ class AuthIntegrationTests {
     @Autowired private RefreshTokenRepository refreshTokens;
     @Autowired private JwtTokenProvider tokens;
     @Autowired private AuthService service;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private GoogleIdentityVerifier google;
     private MockMvc mvc;
     private String email;
     private String ticket;
-    private static final String PASSWORD = "test-password";
+    private static final String PASSWORD = "Test-password1!";
 
     @BeforeEach
     void setUp() {
@@ -74,10 +76,90 @@ class AuthIntegrationTests {
     }
 
     @Test
+    void googleLoginNeverAutoLinksAndLinkedUserKeepsLocalCredentials() throws Exception {
+        signup();
+        var original = users.findByEmail(email).orElseThrow();
+        var subject = UUID.randomUUID().toString();
+        org.mockito.Mockito.when(google.verify("verified-local"))
+                .thenReturn(new GoogleIdentityVerifier.Identity(subject, email, false));
+        org.mockito.Mockito.when(google.verify("wrong-email"))
+                .thenReturn(new GoogleIdentityVerifier.Identity(subject, "other@gmail.com", true));
+        var body = "{\"idToken\":\"verified-local\"}";
+        postJson("/google", body).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("GOOGLE_LINK_REQUIRED"));
+        mvc.perform(post("/api/v1/users/me/google").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        String access = field(postJson("/login", credentials()).andExpect(status().isOk()).andReturn(), "accessToken");
+        mvc.perform(post("/api/v1/users/me/google").header("Authorization", "Bearer " + access)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"idToken\":\"wrong-email\"}"))
+                .andExpect(status().isConflict());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post("/api/v1/users/me/google").header("Authorization", "Bearer " + access)
+                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.provider").value("GOOGLE"));
+        }
+        String googleAccess = field(postJson("/google", body).andExpect(status().isOk()).andReturn(), "accessToken");
+        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + googleAccess))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(original.getId()));
+        assertEquals(original.getPassword(), users.findByEmail(email).orElseThrow().getPassword());
+        postJson("/login", credentials()).andExpect(status().isOk());
+    }
+
+    @Test
+    void googleSignupUsesSubjectAndWithdrawnAccountCannotSignBackIn() throws Exception {
+        String gmail = UUID.randomUUID() + "@gmail.com";
+        var subject = UUID.randomUUID().toString();
+        org.mockito.Mockito.when(google.verify("verified-new"))
+                .thenReturn(new GoogleIdentityVerifier.Identity(subject, gmail, true));
+        org.mockito.Mockito.when(google.verify("external-email"))
+                .thenReturn(new GoogleIdentityVerifier.Identity(UUID.randomUUID().toString(), email, false));
+        org.mockito.Mockito.when(google.verify("bad-token"))
+                .thenThrow(new com.scare.backend.global.error.ApiException(
+                        com.scare.backend.global.error.ErrorCode.AUTH_INVALID_TOKEN));
+        postJson("/google", "{\"idToken\":\"external-email\"}").andExpect(status().isBadRequest());
+        postJson("/google", "{\"idToken\":\"bad-token\"}").andExpect(status().isUnauthorized());
+        String body = "{\"idToken\":\"verified-new\"}";
+        String access = field(postJson("/google", body).andExpect(status().isOk()).andReturn(), "accessToken");
+        var user = users.findByEmail(gmail).orElseThrow();
+        assertNull(user.getPassword());
+        assertTrue(user.getEmailVerified());
+        assertEquals(subject, user.getProviderId());
+        mvc.perform(delete("/api/v1/users/me").header("Authorization", "Bearer " + access))
+                .andExpect(status().isNoContent());
+        postJson("/google", body).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("USER_WITHDRAWN"));
+    }
+
+    @Test
+    void rememberedRefreshCanRotateButKeepsTheOriginalSevenDayDeadline() throws Exception {
+        signup();
+        var standard = postJson("/login", credentials()).andExpect(status().isOk()).andReturn();
+        var standardClaims = tokens.parseRefreshToken(field(standard, "refreshToken"));
+        assertEquals(1800L, standardClaims.getExpiration().toInstant().getEpochSecond()
+                - standardClaims.getIssuedAt().toInstant().getEpochSecond());
+        var remembered = postJson("/login", credentials().replace("}", ",\"rememberSession\":true}"))
+                .andExpect(status().isOk()).andReturn();
+        String refresh = field(remembered, "refreshToken");
+        var claims = tokens.parseRefreshToken(refresh);
+        long seconds = claims.getExpiration().toInstant().getEpochSecond() - claims.getIssuedAt().toInstant().getEpochSecond();
+        assertTrue(seconds >= 604799 && seconds <= 604800);
+        var rotated = postJson("/reissue", tokenBody(refresh)).andExpect(status().isOk()).andReturn();
+        String next = field(rotated, "refreshToken");
+        assertNotEquals(refresh, next);
+        assertEquals(claims.getExpiration(), tokens.parseRefreshToken(next).getExpiration());
+        postJson("/logout", tokenBody(next)).andExpect(status().isNoContent());
+        postJson("/reissue", tokenBody(next)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void unverifiedEmailsDuplicatesAndWrongPasswordsReturnStandardErrors() throws Exception {
         postJson("/signup", credentials()).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
         signup();
+        postJson("/email/send-code", "{\"email\":\"" + email + "\"}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("USER_ALREADY_EXISTS"));
+        postJson("/email/verify-code", codeBody("123456")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("USER_ALREADY_EXISTS"));
         postJson("/signup", credentials()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("USER_ALREADY_EXISTS"));
         postJson("/login", "{\"email\":\"" + email + "\",\"password\":\"wrong\"}")
@@ -196,6 +278,20 @@ class AuthIntegrationTests {
             assertEquals("VALIDATION_ERROR", exception.getCode());
         }
         assertFalse(users.existsByEmail(email));
+    }
+
+    @Test
+    void verifiedSignupRejectsWeakPasswordsAndAcceptsTheSixCharacterBoundary() throws Exception {
+        var code = verifications.saveAndFlush(new EmailVerificationEntity(email, "123456", Instant.now().plusSeconds(300)));
+        ticket = field(postJson("/email/verify-code", codeBody(code.getVerificationCode()))
+                .andExpect(status().isOk()).andReturn(), "verificationTicket");
+        for (String weak : new String[] {"123456789", "A23456", "a2345!", "ABCDEF!", "A1!bc"}) {
+            postJson("/signup", credentials().replace(PASSWORD, weak)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+            assertFalse(users.existsByEmailIgnoreCase(email));
+        }
+        postJson("/signup", credentials().replace(PASSWORD, "A1!bcd")).andExpect(status().isCreated());
+        postJson("/login", credentials().replace(PASSWORD, "A1!bcd")).andExpect(status().isOk());
     }
 
     @Test

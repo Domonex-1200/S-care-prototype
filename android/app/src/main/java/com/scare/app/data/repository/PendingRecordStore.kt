@@ -36,10 +36,16 @@ class PendingRecordStore(private val directory: File) {
     }
     @Synchronized fun first(account: String): RecordSaveSnapshot? = directory.listFiles()
         ?.filter { it.name.startsWith("$account-") && it.extension == "json" }
-        ?.sortedBy { it.name }?.firstOrNull()?.let { file ->
-            val entry = gson.fromJson(file.readText(), Entry::class.java)
-            require(entry.account == account)
-            RecordSaveSnapshot.restore(entry.candidateId, entry.request)
+        ?.sortedBy { it.name }?.firstNotNullOfOrNull { file ->
+            try {
+                val entry = gson.fromJson(file.readText(), Entry::class.java)
+                require(entry.account == account)
+                RecordSaveSnapshot.restore(entry.candidateId, entry.request)
+            } catch (_: java.io.IOException) {
+                null
+            } catch (_: RuntimeException) {
+                null
+            }
         }
     @Synchronized fun remove(account: String, candidateId: String) {
         val file = File(directory, "$account-${key(candidateId)}.json")

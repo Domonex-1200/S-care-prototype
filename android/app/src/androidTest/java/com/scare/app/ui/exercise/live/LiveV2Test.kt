@@ -46,16 +46,52 @@ class LiveV2Test {
     private val current = mutableStateOf(display())
     private val visible = mutableStateOf(true)
     private val events = mutableListOf<WorkoutUserEvent>()
-    private fun show(small: Boolean = false, speech: RecordingSpeechEngine = engine) {
+    private fun show(small: Boolean = false, speech: RecordingSpeechEngine = engine,
+        restSeconds: Int = 30, automaticStart: Boolean = false) {
         compose.setContent { ScareTheme {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalVoiceCoachingSettings provides voiceSettings, LocalCoachingSpeechEngineFactory provides { speech },
+                LocalSetRestOptions provides SetRestOptions(restSeconds, automaticStart),
                 LocalDensity provides Density(density.density, if (small) 2f else 1f)) {
                 if (visible.value) ExerciseLiveContent(if (current.value.plankTimer != null) "플랭크" else "스쿼트", current.value, { events.add(it) },
                     Modifier.width(if (small) 320.dp else 390.dp).height(if (small) 500.dp else 844.dp).testTag("live_v2_root"),
                     cameraContent = { Box(it.testTag("real_camera_slot")) })
             }
         } }
+    }
+    @Test fun voiceToggleStaysInTheSamePositionAcrossSpeechStates() {
+        current.value = display(WorkoutSessionProgress.PAUSED)
+        show(small = true)
+        val toggle = compose.onNodeWithTag("live_voice_toggle")
+        val original = toggle.revealLiveElement().fetchSemanticsNode().boundsInRoot.left
+        compose.runOnIdle { engine.speak("연습") }
+        compose.onNodeWithText("음성 안내 중").assertExists()
+        assertEquals(original, toggle.fetchSemanticsNode().boundsInRoot.left, 0.01f)
+        compose.runOnIdle { engine.finish() }
+        assertEquals(original, toggle.fetchSemanticsNode().boundsInRoot.left, 0.01f)
+    }
+
+    @Test fun configuredRestShowsSixSecondsAndAutomaticallyRequestsNextSet() {
+        current.value = display(WorkoutSessionProgress.RESTING)
+        show(restSeconds = 6, automaticStart = true)
+        compose.onNodeWithTag("live_rest_timer").revealLiveElement().assertTextEquals("휴식 · 6초 남음")
+        compose.waitUntil(10_000L) {
+            WorkoutUserEvent.START_NEXT_SET_AUTOMATICALLY in events
+        }
+        compose.runOnIdle { assertEquals(1, events.count { it == WorkoutUserEvent.START_NEXT_SET_AUTOMATICALLY }) }
+    }
+
+    @Test fun manualRestUsesConfiguredTimeAndWaitsForNextSetButton() {
+        current.value = display(WorkoutSessionProgress.RESTING)
+        show(restSeconds = 5)
+        val timer = compose.onNodeWithTag("live_rest_timer").revealLiveElement()
+        timer.assertTextEquals("휴식 · 5초 남음")
+        compose.waitUntil(10_000L) {
+            compose.onAllNodesWithText("휴식 완료 · 다음 세트 시작을 눌러 주세요").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.runOnIdle { assertFalse(WorkoutUserEvent.START_NEXT_SET_AUTOMATICALLY in events) }
+        compose.onNodeWithTag("live_action_START_NEXT_SET").revealLiveElement().performClick()
+        compose.runOnIdle { assertTrue(WorkoutUserEvent.START_NEXT_SET in events) }
     }
     private fun screenshot(name: String) {
         val bitmap = compose.onNodeWithTag("live_v2_root").captureToImage().asAndroidBitmap()
@@ -88,7 +124,7 @@ class LiveV2Test {
             }
             else { compose.onNodeWithTag("live_state_panel").assertExists(); compose.onNodeWithTag("real_camera_slot").assertDoesNotExist() }
             if (value.progress == WorkoutSessionProgress.EXIT_CONFIRMING)
-                compose.onNodeWithTag("live_action_SAVE_AND_EXIT").assertIsNotEnabled()
+                compose.onNodeWithTag("live_action_SAVE_AND_EXIT").assertDoesNotExist()
             screenshot(name)
         }
         compose.runOnIdle { current.value = plankLiveDisplay(PlankSessionState(progress = WorkoutSessionProgress.MEASURING,

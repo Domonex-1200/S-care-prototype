@@ -63,7 +63,7 @@ class ProfileEditIntegrationTest {
         compose.onNodeWithText("server-confirmed").assertExists()
         val obj = com.google.gson.JsonParser.parseString(sent).asJsonObject
         assertEquals(5, obj.size()); assertEquals("NONE", obj["gender"].asString)
-        compose.onNodeWithTag("my_menu_body").performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag("my_menu_body").assertDoesNotExist()
         compose.onNodeWithTag("my_logout").performScrollTo().assertIsNotEnabled()
     }
     @Test fun cancelDoesNotPatch() {
@@ -74,18 +74,11 @@ class ProfileEditIntegrationTest {
         compose.onNodeWithText("original").assertExists()
         assertEquals(0, calls.get())
     }
-    @Test fun bodyMenuSavesProfileAndGoalAndSettingsMenusOpenRealControls() {
-        var sent = ""
-        val vm = show { sent = it; ApiResponse(200, body.replace("165.5", "180.0")) }
+    @Test fun goalAndSettingsMenusStillOpenFromMyProfile() {
+        show { error("no save expected") }
         compose.onNodeWithTag("profile_edit_cancel").performScrollTo().performClick()
-        compose.onNodeWithTag("my_menu_body").performScrollTo().assertIsEnabled().performClick()
-        compose.onNodeWithTag("profile_edit_nickname").assertDoesNotExist()
-        compose.onNodeWithTag("profile_edit_birth").performScrollTo().assertTextContains("19950510")
-        compose.onNodeWithTag("profile_edit_height").performScrollTo().performTextReplacement("180")
-        compose.onNodeWithTag("profile_edit_save").performScrollTo().performClick()
-        compose.waitUntil(5000) { vm.state.value.edit == null }
-        val obj = com.google.gson.JsonParser.parseString(sent).asJsonObject
-        assertEquals(setOf("height"), obj.keySet()); assertEquals(180.0, obj["height"].asDouble, 0.0)
+        compose.onNodeWithTag("my_menu_body").assertDoesNotExist()
+        compose.onNodeWithTag("my_menu_meals").assertDoesNotExist()
         compose.onNodeWithTag("my_menu_goal").performScrollTo().performClick()
         compose.onNodeWithTag("goal_repetitions").assertExists()
         compose.onNodeWithText("‹ 내 정보로").performScrollTo().performClick()
@@ -93,6 +86,7 @@ class ProfileEditIntegrationTest {
         compose.onNodeWithTag("setting_countdown").assertExists()
         compose.onNodeWithTag("setting_voice_test").performScrollTo().assertExists()
     }
+
     @Test fun failureRetainsInputAndRetrySucceeds() {
         val calls = AtomicInteger()
         val vm = show { if (calls.incrementAndGet() == 1) ApiResponse(400, "") else ApiResponse(200, body) }

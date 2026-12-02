@@ -23,7 +23,11 @@ class AuthRootIntegrationTest {
             if (path.endsWith("login")) ApiResponse(status,
                 if (status == 200) """{"accessToken":"test-T","refreshToken":"test-R","tokenType":"Bearer"}"""
                 else """{"code":"AUTH_INVALID_CREDENTIALS"}""")
-            else ApiResponse(if (path.endsWith("signup")) 201 else 204, "")
+            else when (path) {
+                "/api/v1/auth/email/verify-code" -> ApiResponse(200, """{"verificationTicket":"${"a".repeat(43)}"}""")
+                "/api/v1/auth/signup" -> ApiResponse(201, "")
+                else -> ApiResponse(204, "", resendCooldownSeconds = 30)
+            }
         }, ApiTransport { _, _, _, _, _ -> error("no workout yet") })
     private fun show(owner: AppIntegrationViewModel): AuthViewModel {
         val auth = ViewModelProvider(store, owner.authFactory)[AuthViewModel::class.java]
@@ -62,15 +66,35 @@ class AuthRootIntegrationTest {
         val owner = owner()
         val vm = show(owner)
         click("auth_signup_link")
+        compose.onNodeWithTag("auth_verify_code").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("인증 번호 발송 후 인증 번호를 입력하십시오.").assertExists()
         enter("auth_signup_email", "a@b.c")
         click("auth_send_code")
         compose.waitUntil(5000) { vm.state.value.notice == AuthNotice.CODE_SENT }
         enter("auth_verification_code", "012345"); click("auth_verify_code")
         compose.waitUntil(5000) { vm.state.value.emailVerified }
-        enter("auth_signup_password", "x"); enter("auth_signup_confirm", "x"); click("auth_signup_submit")
+        enter("auth_signup_password", "A1!bcd"); enter("auth_signup_confirm", "A1!bcd"); click("auth_signup_submit")
         compose.waitUntil(5000) { vm.state.value.notice == AuthNotice.SIGNUP_COMPLETE }
         compose.onNodeWithTag("auth_login").assertExists()
         assertEquals("", compose.onNodeWithTag("auth_login_password").fetchSemanticsNode().config[SemanticsProperties.InputText].text)
         compose.runOnIdle { assertFalse(owner.session.isAuthenticated.value); store.clear() }
+    }
+
+    @Test fun recoveryRequiresCodeConfirmationBeforePasswordFieldsUnlock() {
+        val vm = show(owner())
+        compose.onNodeWithTag("auth_find_id").assertDoesNotExist()
+        click("auth_find_password")
+        compose.onNodeWithTag("auth_recovery_password").performScrollTo().assertIsNotEnabled()
+        enter("auth_recovery_email", "a@b.c")
+        click("auth_recovery_send")
+        compose.waitUntil(5_000) { vm.state.value.notice == AuthNotice.RECOVERY_REQUESTED }
+        enter("auth_recovery_code", "12345678")
+        compose.onNodeWithTag("auth_recovery_password").performScrollTo().assertIsNotEnabled()
+        click("auth_recovery_verify")
+        compose.waitUntil(5_000) { vm.state.value.emailVerified && !vm.state.value.submitting }
+        compose.onNodeWithTag("auth_recovery_password").performScrollTo().assertIsEnabled()
+        click("auth_recovery_back")
+        compose.onNodeWithTag("auth_login").assertExists()
+        compose.runOnIdle { assertFalse(vm.state.value.emailVerified); store.clear() }
     }
 }

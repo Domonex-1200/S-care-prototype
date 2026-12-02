@@ -17,6 +17,8 @@ import java.time.ZoneId
 enum class RecordsLoadStatus { LOADING, EMPTY, CONTENT, ERROR, UNAUTHENTICATED }
 data class RecordsDetailState(val recordId: Long, val status: RecordsLoadStatus,
     val record: WorkoutRecordUiModel? = null)
+data class RecentWorkoutUiState(val status: RecordsLoadStatus = RecordsLoadStatus.LOADING,
+    val record: WorkoutRecordUiModel? = null)
 data class RecordsReadUiState(val status: RecordsLoadStatus = RecordsLoadStatus.LOADING,
     val calendar: RecordsCalendarUiState, val detail: RecordsDetailState? = null)
 
@@ -39,6 +41,14 @@ class RecordsViewModel(
     private var detailJob: Job? = null
     private var listGeneration = 0L
     private var detailGeneration = 0L
+
+    suspend fun latestWorkout(): RecentWorkoutUiState {
+        val repo = repository ?: return RecentWorkoutUiState(RecordsLoadStatus.ERROR)
+        val result = repo.listRecords(0, 1)
+        if (result !is RecordReadResult.Success) return RecentWorkoutUiState(result.status())
+        val record = result.value.content.firstOrNull()?.toRecordsUi(zoneProvider())
+        return RecentWorkoutUiState(if (record == null) RecordsLoadStatus.EMPTY else RecordsLoadStatus.CONTENT, record)
+    }
 
     fun enter() {
         if (entered) return
@@ -116,6 +126,10 @@ class RecordsViewModel(
         if (YearMonth.from(value) != month) return
         date = value
         mutable.value = state.value.copy(calendar = calendar())
+    }
+    fun selectPeriodDate(value: LocalDate) {
+        month = YearMonth.from(value)
+        selectDate(value)
     }
     fun changeMonth(delta: Long) {
         month = month.plusMonths(delta)

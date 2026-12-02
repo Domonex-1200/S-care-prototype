@@ -12,21 +12,23 @@ import kotlinx.coroutines.flow.asStateFlow
 class LogoutContext internal constructor(val revision: Long, internal val refreshToken: String)
 
 /** Tokens remain in memory. Same-account refresh preserves account ownership and UI revision. */
-class InMemoryAuthSession : AccessTokenProvider {
+class InMemoryAuthSession(private val savedLoginStore: SavedLoginStore? = null) : AccessTokenProvider {
     @Volatile private var tokens: TokenResponse? = null
     private var refreshApi: AuthApi? = null
     private val refreshLock = Any()
     private val rotatedAccess = linkedSetOf<String>()
+    private var savedLogin = SavedLogin()
     private val contextRevision = MutableStateFlow(0L)
     /** Read-only change signal; never exposes access or refresh token values. */
     val authContextRevision = contextRevision.asStateFlow()
     private val authenticated = MutableStateFlow(false)
     val isAuthenticated = authenticated.asStateFlow()
     @Synchronized
-    fun activate(response: TokenResponse) {
+    fun activate(response: TokenResponse, preferences: SavedLogin = SavedLogin()) {
         require(response.accessToken.isNotBlank() && response.refreshToken.isNotBlank() && response.tokenType == "Bearer")
         require(response.accessToken.none { it == '\r' || it == '\n' })
         rotatedAccess.clear()
+        savedLogin = if (savedLoginStore?.save(preferences) == true) preferences else SavedLogin()
         tokens = response
         authenticated.value = true
         contextRevision.value = contextRevision.value + 1
@@ -47,6 +49,7 @@ class InMemoryAuthSession : AccessTokenProvider {
     fun clearAccountIfCurrent(context: LogoutContext): Boolean {
         if (!isAccountContextCurrent(context)) return false
         tokens = null
+        clearSavedSession()
         rotatedAccess.clear()
         contextRevision.value = contextRevision.value + 1
         authenticated.value = false
@@ -58,11 +61,22 @@ class InMemoryAuthSession : AccessTokenProvider {
     fun clearIfCurrent(context: LogoutContext): Boolean {
         if (!isCurrent(context)) return false
         tokens = null
+        rotatedAccess.clear()
+        clearSavedSession()
         contextRevision.value = contextRevision.value + 1
         authenticated.value = false
         return true
     }
     override fun accessToken(): String? = tokens?.accessToken
+
+    @Synchronized fun readSavedLogin(): SavedLogin = savedLoginStore?.read() ?: SavedLogin()
+
+    @Synchronized
+    fun clearSavedSession(forgetEmail: Boolean = false) {
+        val saved = savedLoginStore?.read()
+        savedLogin = SavedLogin(if (forgetEmail) null else saved?.email)
+        savedLoginStore?.save(savedLogin)
+    }
 
     fun configureRefresh(api: AuthApi) { refreshApi = api }
 
@@ -114,6 +128,10 @@ class InMemoryAuthSession : AccessTokenProvider {
                     rotatedAccess += token
                     while (rotatedAccess.size > 4) rotatedAccess.remove(rotatedAccess.first())
                     tokens = next
+                    if (savedLogin.refreshToken != null) {
+                        val updated = SavedLogin(savedLogin.email, next.refreshToken)
+                        savedLogin = if (savedLoginStore?.save(updated) == true) updated else SavedLogin()
+                    }
                     next.accessToken
                 }
             }

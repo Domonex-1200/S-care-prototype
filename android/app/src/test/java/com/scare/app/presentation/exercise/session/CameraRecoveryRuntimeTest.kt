@@ -31,6 +31,7 @@ class CameraRecoveryRuntimeTest {
         assertEquals(1, f.state.totalRepetitions)
         val old = f.frame(); val queued = f.runtime.captureInput(old.timestampMs)
         val missing = PoseFrame(f.frame().timestampMs, emptyMap(), 1000, 1000)
+        f.clock.advance(1_300)
         f.runtime.onFrame(missing, f.runtime.captureInput(missing.timestampMs))
         assertEquals(WorkoutSessionProgress.PREPARING, f.state.progress)
         assertEquals(CameraReadiness.MISSING, f.state.readiness?.level)

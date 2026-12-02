@@ -62,8 +62,14 @@ class WorkoutRecordUiModel(val id: String, val exerciseType: ExerciseType, val d
     val completedSets: Int?, val durationMs: Long, sets: List<RecordSetUiModel> = emptyList(),
     val movements: RecordMovementUiState? = null, val commonError: String? = null, val feedback: String? = null,
     val score: Int? = null, feedbackCodes: List<String>? = null,
-    val coaching: RecordCoachingUiModel? = null) {
-    val feedbackCodes: List<String>? = feedbackCodes?.let { Collections.unmodifiableList(it.toList()) }
+    val coaching: RecordCoachingUiModel? = null,
+    val poseTrend: com.scare.app.data.remote.PoseTrend? = null,
+    val goal: com.scare.app.data.remote.RecordGoalDto? = null,
+    val timing: com.scare.app.session.WorkoutPhaseTiming? = null) {
+    val isDemo = feedbackCodes?.contains("SCARE_DEMO_2026_AUTUMN") == true
+    val feedbackCodes: List<String>? = feedbackCodes?.let { codes ->
+        Collections.unmodifiableList(codes.filterNot { it == "SCARE_DEMO_2026_AUTUMN" })
+    }
     val sets: List<RecordSetUiModel> = Collections.unmodifiableList(sets.toList())
     init {
         require(if (exerciseType == ExerciseType.PLANK) (performance is RecordPerformance.HoldSeconds || performance is RecordPerformance.HoldMilliseconds)

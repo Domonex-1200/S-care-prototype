@@ -2,6 +2,7 @@ package com.scare.app.analysis.common
 
 import com.scare.app.pose.PoseFrame
 import com.scare.app.pose.PoseLandmark
+import com.scare.app.pose.PosePoint
 
 object PoseQualityEvaluator {
 
@@ -15,29 +16,15 @@ object PoseQualityEvaluator {
             return PoseTrackingStatus.NO_POSE
         }
 
-        val requiredPoints = requiredLandmarks.map { landmark ->
-            frame.points[landmark]
-                ?: return PoseTrackingStatus.LOW_CONFIDENCE
-        }
-
-        val hasLowConfidencePoint = requiredPoints.any { point ->
-            val visibilityTooLow =
-                point.visibility?.let {
-                    it < thresholds.minVisibility
-                } ?: false
-
-            val presenceTooLow =
-                point.presence?.let {
-                    it < thresholds.minPresence
-                } ?: false
-
-            visibilityTooLow || presenceTooLow
-        }
-
-        return if (hasLowConfidencePoint) {
+        return if (requiredLandmarks.any { !usable(frame.points[it], thresholds) }) {
             PoseTrackingStatus.LOW_CONFIDENCE
         } else {
             PoseTrackingStatus.TRACKING
         }
     }
+
+    internal fun usable(point: PosePoint?, thresholds: PoseQualityThresholds): Boolean =
+        point != null && point.x in 0f..1f && point.y in 0f..1f &&
+            (point.visibility?.let { it.isFinite() && it >= thresholds.minVisibility } ?: true) &&
+            (point.presence?.let { it.isFinite() && it >= thresholds.minPresence } ?: true)
 }

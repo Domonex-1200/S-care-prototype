@@ -6,6 +6,7 @@ import com.scare.app.data.mapper.PoseMeasurementExport
 import com.scare.app.data.mapper.RecordSaveSnapshot
 import com.scare.app.session.RepetitionPoseMeasurement
 import com.scare.app.analysis.common.PoseAngle
+import com.scare.app.analysis.common.PoseAngleSample
 import com.scare.app.session.WorkoutEndReason
 import com.scare.app.session.WorkoutSaveStatus
 import com.scare.app.session.WorkoutSessionProgress
@@ -52,6 +53,17 @@ class WorkoutSessionRuntimeTest {
             assertEquals(90.0, rep.getAsJsonObject("lowest").get(angle.name).asDouble, 0.01)
             assertNull(snapshot.request.score)
         }
+    }
+
+    @Test
+    fun `lunge record exports backward tilt as a magnitude without changing the live sample`() {
+        val sample = PoseAngleSample(10L, mapOf(PoseAngle.TRUNK_INCLINATION to -12.0))
+        val rep = RepetitionPoseMeasurement(1, 1, null, null, sample, null, incomplete = false)
+        val json = JsonParser.parseString(checkNotNull(PoseMeasurementExport.repetitions(ExerciseType.LUNGE, listOf(rep))))
+        val lowest = json.asJsonObject.getAsJsonArray("sets")[0].asJsonObject.getAsJsonArray("repetitions")[0]
+            .asJsonObject.getAsJsonObject("lowest")
+        assertEquals(12.0, lowest.get("TRUNK_INCLINATION").asDouble, 0.001)
+        assertEquals(-12.0, checkNotNull(sample.angles[PoseAngle.TRUNK_INCLINATION]), 0.001)
     }
 
     @Test

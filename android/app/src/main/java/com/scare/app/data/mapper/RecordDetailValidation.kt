@@ -11,6 +11,10 @@ internal object RecordDetailValidation {
             return
         }
         require(details.schemaVersion == 1)
+        details.timing?.let {
+            require(it.elapsedMs == record.durationMs && it.activeMs in 0..it.activeWithRestMs &&
+                it.activeWithRestMs <= it.elapsedMs)
+        }
         require(details.endReason == null || details.endReason in setOf("GOAL_COMPLETED", "PARTIAL_RECORD_SAVED"))
         val hold = record.exerciseType == "PLANK"
         val goal = details.goal

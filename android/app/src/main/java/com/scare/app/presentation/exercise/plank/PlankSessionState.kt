@@ -20,5 +20,6 @@ data class PlankSessionState(
     val currentSetHoldDurationMs: Long = 0,
     val completedSetHoldDurations: List<Long> = emptyList(),
     val outcome: PlankSessionOutcome? = null,
-    val readiness: com.scare.app.session.WorkoutReadiness? = null
+    val readiness: com.scare.app.session.WorkoutReadiness? = null,
+    val canSaveCompletedSetsOnExit: Boolean = false
 )

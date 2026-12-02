@@ -57,6 +57,10 @@ public class JwtTokenProvider {
     }
 
     public String createRefreshToken(Long userId) {
+        return createRefreshToken(userId, null);
+    }
+
+    public String createRefreshToken(Long userId, Instant rememberedUntil) {
         Objects.requireNonNull(userId, "userId is required");
         Instant now = Instant.now();
         return Jwts.builder()
@@ -65,7 +69,8 @@ public class JwtTokenProvider {
                 .claim("userId", userId)
                 .claim("tokenType", "REFRESH")
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plus(REFRESH_TOKEN_LIFETIME)))
+                .claim("rememberedUntil", rememberedUntil == null ? null : rememberedUntil.getEpochSecond())
+                .expiration(Date.from(rememberedUntil == null ? now.plus(REFRESH_TOKEN_LIFETIME) : rememberedUntil))
                 .signWith(key, Jwts.SIG.HS256)
                 .compact();
     }

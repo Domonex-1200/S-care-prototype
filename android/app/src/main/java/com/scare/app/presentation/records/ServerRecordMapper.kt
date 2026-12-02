@@ -20,10 +20,12 @@ internal fun StoredExerciseRecord.toRecordsUi(zone: ZoneId): WorkoutRecordUiMode
             }, holdMeasurement = measurements?.holds?.firstOrNull { it.setNumber == set.setNumber })
     }.orEmpty()
     return WorkoutRecordUiModel(recordId.toString(), exerciseType, local.toLocalDate(),
-        local.format(DateTimeFormatter.ofPattern("HH:mm")), null,
+        local.format(DateTimeFormatter.ofPattern("HH:mm")),
+        if (sessionDetails?.endReason == "PARTIAL_RECORD_SAVED") "일부 완료" else null,
         if (exerciseType == ExerciseType.PLANK)
             RecordPerformance.HoldMilliseconds(requireNotNull(holdDurationMs))
         else RecordPerformance.Repetitions(requireNotNull(repetitionCount)),
         sessionDetails?.sets?.count { it.status == "COMPLETED" }, durationMs, sets = sets,
-        score = score, feedbackCodes = feedbackCodes)
+        score = score, feedbackCodes = feedbackCodes, poseTrend = poseTrend,
+        goal = sessionDetails?.goal, timing = sessionDetails?.timing)
 }

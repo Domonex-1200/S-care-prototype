@@ -6,12 +6,16 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
 /** Explicit parsing avoids missing primitive fields silently becoming zero/success. */
-class ExerciseRecordApi(private val transport: ApiTransport) {
+class ExerciseRecordApi(private val transport: ApiTransport, private val includePoseTrend: Boolean = false) {
     private val gson = GsonBuilder().serializeNulls().create()
-    internal fun create(token: String, candidateId: String, request: ExerciseRecordCreateRequest): ApiResponse =
-        transport.execute("POST", "/api/v1/exercise-records", token, candidateId, gson.toJson(request))
+    internal fun create(token: String, candidateId: String, request: ExerciseRecordCreateRequest): ApiResponse {
+        val body = gson.toJsonTree(request).asJsonObject
+        if (request.poseViewMeasurements == null) body.remove("poseViewMeasurements")
+        return transport.execute("POST", "/api/v1/exercise-records", token, candidateId, gson.toJson(body))
+    }
     internal fun list(token: String, page: Int, size: Int): ApiResponse =
-        transport.execute("GET", "/api/v1/exercise-records?page=$page&size=$size", token, null, null)
+        transport.execute("GET", "/api/v1/exercise-records?page=$page&size=$size" +
+            if (includePoseTrend) "&includePoseTrend=true" else "", token, null, null)
     internal fun detail(token: String, id: Long): ApiResponse =
         transport.execute("GET", "/api/v1/exercise-records/$id", token, null, null)
 
@@ -29,6 +33,9 @@ class ExerciseRecordApi(private val transport: ApiTransport) {
         o.get("poseMeasurements")?.takeUnless { it.isJsonNull }?.let {
             require(it.isJsonObject)
             it.asJsonObject.deepCopy()
+        }, o.get("poseTrend")?.takeUnless { it.isJsonNull }?.asJsonObject?.let { trend ->
+            PoseTrend(trend.string("rubricVersion").also { require(it.isNotBlank() && it.length <= 80) },
+                trend.number("score").also { require(it in 0..100) }.toInt())
         })
     internal fun page(body: String): ExerciseRecordPageResponse {
         val o = JsonParser.parseString(body).asJsonObject

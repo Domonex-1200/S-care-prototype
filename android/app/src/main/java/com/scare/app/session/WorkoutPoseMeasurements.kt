@@ -1,6 +1,7 @@
 package com.scare.app.session
 
 import com.scare.app.analysis.common.MeasuredSide
+import com.scare.app.analysis.common.CameraView
 import com.scare.app.analysis.common.PoseAngle
 import com.scare.app.analysis.common.PoseAngleSample
 import java.util.Collections
@@ -23,7 +24,8 @@ class HoldSetPoseMeasurement internal constructor(
     val setNumber: Int,
     val acceptedHoldMs: Long,
     val measuredFrames: Long,
-    ranges: Map<PoseAngle, PoseAngleRange>
+    ranges: Map<PoseAngle, PoseAngleRange>,
+    val cameraView: CameraView? = null
 ) {
     val ranges: Map<PoseAngle, PoseAngleRange> = Collections.unmodifiableMap(LinkedHashMap(ranges))
 }
@@ -65,7 +67,7 @@ internal class RepetitionPoseCollector {
                     before.currentSetNumber, before.currentSetRepetitions + index + 1,
                     if (matched) deepest?.side ?: sample?.side else null,
                     start.takeIf { matched }, deepest.takeIf { matched }, sample.takeIf { matched },
-                    !matched || incomplete || start == null || deepest == null
+                    !matched || incomplete || start == null || deepest?.angles.isNullOrEmpty()
                 )
             }
         }
@@ -81,9 +83,12 @@ internal class RepetitionPoseCollector {
                 if (deepest == null) start = null
             }
             else -> {
-                val depth = sample.depthAngle?.let(sample.angles::get)
-                val previousDepth = deepest?.let { point -> point.depthAngle?.let(point.angles::get) }
-                if (depth != null && (previousDepth == null || depth < previousDepth)) deepest = sample
+                val depth = sample.observedDepth()
+                val previousDepth = deepest?.observedDepth()
+                if (depth != null && (previousDepth == null || depth < previousDepth ||
+                    depth == previousDepth && deepest?.angles.isNullOrEmpty() && sample.angles.isNotEmpty())) {
+                    deepest = sample
+                }
             }
         }
     }

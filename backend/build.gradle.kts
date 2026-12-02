@@ -32,6 +32,7 @@ dependencies {
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1")
+    implementation("com.google.api-client:google-api-client:2.9.2")
     implementation("io.jsonwebtoken:jjwt-api:$jjwtVersion")
     runtimeOnly("io.jsonwebtoken:jjwt-impl:$jjwtVersion")
     runtimeOnly("io.jsonwebtoken:jjwt-jackson:$jjwtVersion")
@@ -74,9 +75,6 @@ tasks.register<Test>("dbMappingTest") {
         includeTestsMatching("*ExerciseRecordIntegrationTests")
         includeTestsMatching("*ExerciseRecordStatisticsIntegrationTests")
         includeTestsMatching("*RecordSaveLifecycleIntegrationTests")
-        includeTestsMatching("*RoutineManagementIntegrationTests")
-        includeTestsMatching("*RoutineExecutionIntegrationTests")
-        includeTestsMatching("*RoutineProgressIntegrationTests")
     }
     outputs.upToDateWhen { false }
     doFirst {

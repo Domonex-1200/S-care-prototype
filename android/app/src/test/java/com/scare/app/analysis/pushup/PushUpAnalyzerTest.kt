@@ -16,6 +16,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PushUpAnalyzerTest {
+    @Test
+    fun `fast valid pushup counts immediately and a hip hinge does not count`() {
+        val analyzer = analyzer()
+        analyzer.analyze(frame(1_000, 170.0))
+        assertEquals(PushUpPhase.BOTTOM, analyzer.analyze(frame(1_130, 95.0)).phase)
+        assertEquals(1, analyzer.analyze(frame(1_260, 170.0)).repetitionCount)
+        analyzer.analyze(frame(1_390, 170.0, bodyAngle = 150.0))
+        assertEquals(1, analyzer.analyze(frame(1_520, 170.0)).repetitionCount)
+        analyzer.analyze(frame(1_650, 95.0, bodyAngle = 150.0))
+        val invalid = analyzer.analyze(frame(1_780, 170.0))
+        assertEquals(1, invalid.repetitionCount)
+        assertEquals(PushUpFeedbackCode.BODY_MISALIGNMENT, invalid.feedback.single().code)
+    }
 
     @Test
     fun `initial top prepares repetition tracking`() {

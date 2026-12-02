@@ -15,12 +15,15 @@ import com.scare.app.ui.theme.ScarePrimary
 
 @Composable
 internal fun ConnectedRecordsRootScreen(viewModel: RecordsViewModel, onHome: () -> Unit,
-    onExercises: () -> Unit, onMy: () -> Unit, modifier: Modifier, aiFeedback: AiFeedbackViewModel? = null) {
+    onExercises: () -> Unit, onMy: () -> Unit, modifier: Modifier, aiFeedback: AiFeedbackViewModel? = null, onOpenAnalysis: ((Long) -> Unit)? = null) {
     val state by viewModel.state.collectAsState()
     DisposableEffect(viewModel) {
         viewModel.enter()
         onDispose { viewModel.leave() }
     }
+    var weekly by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var exercise by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<com.scare.app.analysis.common.ExerciseType?>(null) }
     val detail = state.detail
     val back = { if (detail != null) viewModel.closeDetail() else onHome() }
     BackHandler(onBack = back)
@@ -44,9 +47,25 @@ internal fun ConnectedRecordsRootScreen(viewModel: RecordsViewModel, onHome: () 
         return
     }
     when (state.status) {
-        RecordsLoadStatus.CONTENT -> RecordsCalendarScreen(state.calendar,
-            { viewModel.changeMonth(-1) }, { viewModel.changeMonth(1) }, viewModel::selectDate,
-            { it.toLongOrNull()?.let(viewModel::openDetail) }, null, modifier, bar, viewModel::refresh)
+        RecordsLoadStatus.CONTENT -> {
+            val date = state.calendar.selectedDate
+            val today = java.time.LocalDate.now()
+            val rows = viewModel.availableRecords
+            val period = remember(state.calendar, rows, today, weekly, exercise) { recordPeriod(rows, date, today, weekly, exercise) }
+            val navigate: (String) -> Unit = { value ->
+                value.toLongOrNull()?.let { id -> if (onOpenAnalysis != null) onOpenAnalysis(id) else viewModel.openDetail(id) }
+            }
+            RecordsCalendarScreen(state.calendar,
+                { viewModel.changeMonth(-1) }, { viewModel.changeMonth(1) }, viewModel::selectDate,
+                navigate, null, modifier, bar, viewModel::refresh,
+                showMonth = !weekly || expanded, showWeeklyLink = false,
+                recordsOverride = state.calendar.selectedRecords.filter { exercise == null || it.exerciseType == exercise },
+                periodContent = {
+                    RecordPeriodPicker(weekly, expanded, date, rows.map { it.date }.toSet(),
+                        { weekly = it; expanded = false }, { expanded = !expanded }, viewModel::selectPeriodDate)
+                    RecordPeriodCharts(period, exercise, { exercise = it }, viewModel::selectPeriodDate, navigate)
+                })
+        }
         RecordsLoadStatus.EMPTY -> RecordsEmptyScreen(onHome, onExercises, modifier, bar, viewModel::refresh)
         else -> ReadStatusPage(state.status, false, onHome, viewModel::refresh, modifier, bar)
     }

@@ -30,7 +30,7 @@ class MailpitDeliveryTests {
     }
 
     @Test
-    void defaultsPreserveLocalConsoleAndDemoEnablesFiveMinutesAndSixtySeconds() {
+    void defaultsPreserveLocalConsoleAndDemoEnablesFiveMinutesAndThirtySeconds() {
         policy("spring.profiles.active=h2").run(context -> {
             var policy = context.getBean(EmailVerificationProperties.class);
             assertThat(policy.codeLifetime()).isEqualTo(Duration.ofMinutes(5));
@@ -39,7 +39,7 @@ class MailpitDeliveryTests {
         policy("spring.profiles.active=h2,mailpit-demo").run(context -> {
             var policy = context.getBean(EmailVerificationProperties.class);
             assertThat(policy.codeLifetime()).isEqualTo(Duration.ofMinutes(5));
-            assertThat(policy.resendCooldown()).isEqualTo(Duration.ofSeconds(60));
+            assertThat(policy.resendCooldown()).isEqualTo(Duration.ofSeconds(30));
             assertThat(policy.resendCooldownEnabled()).isTrue();
         });
         policy("EMAIL_CODE_LIFETIME=2m", "EMAIL_RESEND_COOLDOWN=15s",

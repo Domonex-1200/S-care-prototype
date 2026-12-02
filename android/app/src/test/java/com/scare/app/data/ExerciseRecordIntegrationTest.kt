@@ -216,7 +216,7 @@ class ExerciseRecordIntegrationTest {
         assertThrows(IllegalArgumentException::class.java) { runBlocking { repo(ApiTransport { _, _, _, _, _ -> error("unused") }).listRecords(size = 101) } }
     }
 
-    @Test fun `plank completed outcome uses accepted total and cannot model partial save`() {
+    @Test fun `plank outcome preserves accepted total and distinguishes completed and rest exit goals`() {
         val config = PlankSessionConfig(PlankWorkoutGoal(1000, 2))
         val outcome = PlankSessionOutcome(config, listOf(1000L, 1000L), start, start.plusSeconds(10), 9000)
         val snapshot = RecordSaveSnapshot.from(outcome) { "plank-final" }
@@ -224,9 +224,12 @@ class ExerciseRecordIntegrationTest {
         assertEquals(2000L, snapshot.request.holdDurationMs)
         assertEquals(9000L, snapshot.request.durationMs)
         assertNull(snapshot.request.repetitionCount)
-        assertThrows(IllegalArgumentException::class.java) {
-            PlankSessionOutcome(config, listOf(1000L), start, start.plusSeconds(10), 9000)
-        }
+        val partial = PlankSessionOutcome(config, listOf(1000L), start, start.plusSeconds(10), 9000)
+        val partialRecord = RecordSaveSnapshot.from(partial).request
+        assertEquals(1000L, partialRecord.holdDurationMs)
+        assertEquals("PARTIAL_RECORD_SAVED", partialRecord.sessionDetails?.endReason)
+        assertEquals(2, partialRecord.sessionDetails?.goal?.setCount)
+        assertEquals(1, partialRecord.sessionDetails?.sets?.size)
     }
     @Test fun `snapshot stays frozen when time and source progress change`() {
         val f = SessionTestFixture(); f.start(); f.emit(1); f.save()

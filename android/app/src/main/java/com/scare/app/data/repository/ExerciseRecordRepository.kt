@@ -68,9 +68,10 @@ class ExerciseRecordRepository(private val api: ExerciseRecordApi, private val t
                         record.repetitionCount == expected.repetitionCount &&
                         record.holdDurationMs == expected.holdDurationMs &&
                         record.score == expected.score && record.feedbackCodes == expected.feedbackCodes)
-                    pendingStore?.remove(fingerprint, snapshot.candidateId)
                     entry.saved = record
                     entry.unresolved = false
+                    // A failed local cleanup cannot undo the acknowledged server save.
+                    runCatching { pendingStore?.remove(fingerprint, snapshot.candidateId) }
                     RecordSaveResult.Saved(record)
                 } else {
                     val code = api.error(response.body)?.code

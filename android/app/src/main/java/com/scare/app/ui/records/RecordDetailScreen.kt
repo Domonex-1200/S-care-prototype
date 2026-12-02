@@ -51,6 +51,7 @@ fun RecordDetailScreen(record: WorkoutRecordUiModel, onBack: () -> Unit, modifie
             record.statusLabel?.let {
                 stringResource(R.string.records_detail_date, recordDateLabel(record.date), record.timeLabel, it)
             } ?: stringResource(R.string.records_detail_timestamp, record.date.toString(), record.timeLabel))
+        if (record.isDemo) Text("예시 운동 기록", color = ScareWarning, style = ScareCaption)
         RecordsMetrics(buildList {
             record.score?.let {
                 add(stringResource(R.string.records_detail_score_value, it) to stringResource(R.string.records_detail_score))

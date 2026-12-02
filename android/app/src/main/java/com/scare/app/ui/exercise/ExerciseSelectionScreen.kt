@@ -5,12 +5,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,9 +28,7 @@ import com.scare.app.ui.theme.ScareBackground
 import com.scare.app.ui.theme.ScareCaption
 import com.scare.app.ui.theme.ScareHeadingLarge
 import com.scare.app.ui.theme.ScarePrimary
-import com.scare.app.ui.theme.ScareRadius
 import com.scare.app.ui.theme.ScareSpacing
-import com.scare.app.ui.theme.ScareSurfaceRaised
 import com.scare.app.ui.theme.ScareText
 import com.scare.app.ui.theme.ScareTextMuted
 
@@ -63,15 +59,6 @@ fun ExerciseSelectionScreen(onExerciseSelected: (ExerciseType) -> Unit, modifier
                     ExerciseListCard(title = stringResource(title), description = stringResource(description),
                         abbreviation = abbreviation, onClick = { onExerciseSelected(type) },
                         modifier = Modifier.fillMaxWidth().testTag("exercise_card_${type.name}"))
-                }
-                Surface(Modifier.fillMaxWidth().heightIn(min = 62.dp).testTag("exercise_preparation_note"),
-                    color = ScareSurfaceRaised, shape = RoundedCornerShape(ScareRadius.Control)) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.exercise_selection_preparation_note), color = ScareText,
-                            style = ScareCaption.copy(fontSize = 11.sp, lineHeight = 15.4.sp))
-                        Text(stringResource(R.string.exercise_selection_preparation_details), color = ScareTextMuted,
-                            style = ScareCaption.copy(fontSize = 11.sp, lineHeight = 15.4.sp))
-                    }
                 }
             }
             // Only implemented root destinations are enabled; standalone callers may omit Home navigation.

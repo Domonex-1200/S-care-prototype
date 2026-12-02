@@ -9,18 +9,35 @@ import androidx.lifecycle.ViewModel
 class AppNavigationViewModel : ViewModel() {
     var isAiCoachOpen by mutableStateOf(false)
         private set
-    fun openAiCoach(core: ExerciseNavigationViewModel): Boolean {
+    var coachRecordId by mutableStateOf<Long?>(null)
+        private set
+    fun openAiCoach(core: ExerciseNavigationViewModel, recordId: Long? = null): Boolean {
         if (!canSwitchRoot(core)) return false
         isRecordsOpen = false
+        isManagementOpen = false
+        coachRecordId = recordId?.takeIf { it > 0 }
         isAiCoachOpen = true
         return true
     }
     var isRecordsOpen by mutableStateOf(false)
         private set
 
+    var isManagementOpen by mutableStateOf(false)
+        private set
+
+    fun openManagement(core: ExerciseNavigationViewModel): Boolean {
+        if (!canSwitchRoot(core)) return false
+        isManagementOpen = true
+        isRecordsOpen = false
+        isAiCoachOpen = false
+        coachRecordId = null
+        return true
+    }
+
     fun openRecords(core: ExerciseNavigationViewModel): Boolean {
         if (!canSwitchRoot(core)) return false
         isRecordsOpen = true
+        isManagementOpen = false
         isAiCoachOpen = false
         return true
     }
@@ -33,7 +50,12 @@ class AppNavigationViewModel : ViewModel() {
             ExerciseDestination.MY -> core.openMy()
             else -> false
         }
-        if (accepted) { isRecordsOpen = false; isAiCoachOpen = false }
+        if (accepted) {
+            isRecordsOpen = false
+            isAiCoachOpen = false
+            isManagementOpen = false
+            coachRecordId = null
+        }
         return accepted
     }
 
@@ -46,6 +68,8 @@ class AppNavigationViewModel : ViewModel() {
         check(core.openHome())
         isRecordsOpen = false
         isAiCoachOpen = false
+        isManagementOpen = false
+        coachRecordId = null
     }
 
     private fun canSwitchRoot(core: ExerciseNavigationViewModel) =

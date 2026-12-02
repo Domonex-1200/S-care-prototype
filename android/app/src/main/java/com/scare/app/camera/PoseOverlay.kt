@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.unit.dp
 import com.scare.app.pose.PoseFrame
 import com.scare.app.pose.PoseLandmark
 import kotlin.math.max
@@ -30,11 +32,9 @@ private val BODY_CONNECTIONS = listOf(
 
     PoseLandmark.LEFT_ANKLE to PoseLandmark.LEFT_HEEL,
     PoseLandmark.LEFT_HEEL to PoseLandmark.LEFT_FOOT_INDEX,
-    PoseLandmark.LEFT_ANKLE to PoseLandmark.LEFT_FOOT_INDEX,
 
     PoseLandmark.RIGHT_ANKLE to PoseLandmark.RIGHT_HEEL,
-    PoseLandmark.RIGHT_HEEL to PoseLandmark.RIGHT_FOOT_INDEX,
-    PoseLandmark.RIGHT_ANKLE to PoseLandmark.RIGHT_FOOT_INDEX
+    PoseLandmark.RIGHT_HEEL to PoseLandmark.RIGHT_FOOT_INDEX
 )
 
 private val BODY_LANDMARKS =
@@ -114,7 +114,8 @@ fun PoseOverlay(
                 color = Color.Green,
                 start = Offset(if (mirrored) size.width - startX else startX, startY),
                 end = Offset(if (mirrored) size.width - endX else endX, endY),
-                strokeWidth = 4f
+                strokeWidth = 1.5.dp.toPx(),
+                cap = StrokeCap.Round
             )
         }
 
@@ -138,7 +139,7 @@ fun PoseOverlay(
 
             drawCircle(
                 color = Color.Green,
-                radius = 6f,
+                radius = 2.dp.toPx(),
                 center = Offset(if (mirrored) size.width - x else x, y)
             )
         }

@@ -36,6 +36,7 @@ class UserIntegrationTests {
     private MockMvc mvc;
     private UserEntity user;
     private String access;
+    private static final String MEASUREMENTS = "/api/v1/users/me/body-measurements";
 
     @BeforeEach
     void setUp() {
@@ -45,6 +46,47 @@ class UserIntegrationTests {
         user.updateProfile("original", Gender.MALE, 180.0, 75.0, LocalDate.of(1990, 1, 2));
         users.saveAndFlush(user);
         access = tokens.createAccessToken(user.getId(), user.getEmail(), user.getRole());
+    }
+
+    @Test
+    void bodyMeasurementCrudIsPrivateAndImportKeepsExistingDates() throws Exception {
+        mvc.perform(get(MEASUREMENTS)).andExpect(status().isUnauthorized());
+        authorized(post(MEASUREMENTS).content("{\"date\":\"2025-01-10\",\"weightKg\":72.4}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.weightKg").value(72.4));
+        authorized(post(MEASUREMENTS).content("{\"date\":\"2025-01-10\",\"weightKg\":55}"))
+                .andExpect(status().isConflict());
+        authorized(post(MEASUREMENTS + "/import").content("""
+                {"records":[{"date":"2025-01-10","weightKg":60},{"date":"2025-01-12","muscleKg":30.5}]}
+                """)).andExpect(status().isNoContent());
+        authorized(get(MEASUREMENTS)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].weightKg").value(72.4)).andExpect(jsonPath("$[1].muscleKg").value(30.5));
+
+        var second = users.saveAndFlush(new UserEntity(UUID.randomUUID() + "@example.com", "unused"));
+        var secondAccess = tokens.createAccessToken(second.getId(), second.getEmail(), second.getRole());
+        mvc.perform(get(MEASUREMENTS).header("Authorization", "Bearer " + secondAccess))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(delete(MEASUREMENTS + "/2025-01-10").header("Authorization", "Bearer " + secondAccess))
+                .andExpect(status().isNoContent());
+
+        authorized(put(MEASUREMENTS + "/2025-01-10").content("{\"date\":\"2025-01-12\",\"weightKg\":71}"))
+                .andExpect(status().isConflict());
+        authorized(put(MEASUREMENTS + "/2025-01-10").content("{\"date\":\"2025-01-11\",\"bodyFatPercent\":23}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.date").value("2025-01-11"));
+        authorized(delete(MEASUREMENTS + "/2025-01-11")).andExpect(status().isNoContent());
+        authorized(get(MEASUREMENTS)).andExpect(status().isOk()).andExpect(jsonPath("$[0].date").value("2025-01-12"))
+                .andExpect(jsonPath("$[1]").doesNotExist());
+        authorized(delete("/api/v1/users/me")).andExpect(status().isNoContent());
+        authorized(get(MEASUREMENTS)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void invalidMeasurementImportRollsBackTheWholeBatch() throws Exception {
+        authorized(post(MEASUREMENTS + "/import").content("""
+                {"records":[{"date":"2025-01-11","weightKg":72.4},{"date":"2025-01-12","bodyFatPercent":101}]}
+                """)).andExpect(status().isBadRequest());
+        authorized(post(MEASUREMENTS).content("{\"date\":\"2025-01-11\"}"))
+                .andExpect(status().isBadRequest());
+        authorized(get(MEASUREMENTS)).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
     }
 
     @Test

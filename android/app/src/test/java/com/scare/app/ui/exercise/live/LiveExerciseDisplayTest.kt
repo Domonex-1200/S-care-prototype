@@ -64,7 +64,7 @@ class LiveExerciseDisplayTest {
                 listOf(feedback("squat_too_shallow")))
             assertEquals(when (reason) {
                 WorkoutPreparationReason.INITIAL -> R.string.live_preparing_initial
-                WorkoutPreparationReason.NEXT_SET -> R.string.live_preparing_next_set
+                WorkoutPreparationReason.NEXT_SET, WorkoutPreparationReason.AUTOMATIC_NEXT_SET -> R.string.live_preparing_next_set
                 else -> R.string.live_preparing_again
             }, result.title)
             assertTrue(result.feedback.isEmpty())
@@ -181,7 +181,7 @@ class LiveExerciseDisplayTest {
         val result = plankLiveDisplay(PlankSessionState(progress = WorkoutSessionProgress.PAUSED,
             acceptedHoldDurationMs = 12500, durationMs = 65000), PoseTrackingStatus.TRACKING,
             listOf(feedback("PLANK_KNEE_BENT")))
-        assertEquals(listOf(R.string.live_hold_duration, R.string.live_session_duration), result.metrics.map { it.label })
+        assertEquals(listOf(R.string.live_hold_duration, R.string.live_active_exercise_duration), result.metrics.map { it.label })
         assertEquals("12.5", result.metrics.first().value)
         assertTrue(result.feedback.isEmpty())
         assertTrue(result.controls.none { it.event == WorkoutUserEvent.START_NEXT_SET })

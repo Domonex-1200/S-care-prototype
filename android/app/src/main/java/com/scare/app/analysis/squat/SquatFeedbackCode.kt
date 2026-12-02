@@ -5,6 +5,8 @@ import com.scare.app.analysis.common.FeedbackCode
 enum class SquatFeedbackCode(
     override val value: String
 ) : FeedbackCode {
+    MOTION_NOT_VERIFIED("squat_motion_not_verified"),
+    HEEL_LIFT("squat_heel_lift"),
 
     TOO_SHALLOW(
         value = "squat_too_shallow" // 충분히 내려가지 않음

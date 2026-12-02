@@ -147,6 +147,8 @@ class BusinessRegressionTest {
             assertTrue(first.createRecord(snapshot()) is RecordSaveResult.OutcomeUnknown)
             session.activate(tokens(1, 2))
             assertTrue(first.createRecord(snapshot()) is RecordSaveResult.OutcomeUnknown)
+            val account = checkNotNull(session.accountScope())
+            directory.resolve("$account-0.json").writeText("{truncated")
             val restarted = ExerciseRecordRepository(api, session, PendingRecordStore(directory))
             val pending = restarted.pendingRecord()!!
             assertEquals(snapshot().candidateId, pending.candidateId); assertEquals(snapshot().request, pending.request)

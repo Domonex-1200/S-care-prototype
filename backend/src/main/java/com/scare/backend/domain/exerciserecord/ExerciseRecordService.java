@@ -92,12 +92,15 @@ public class ExerciseRecordService {
         return list(principal, page, size, null);
     }
     public ExerciseRecordPage list(JwtPrincipal principal, int page, int size, RecordDateRange range) {
+        return list(principal, page, size, range, false);
+    }
+    public ExerciseRecordPage list(JwtPrincipal principal, int page, int size, RecordDateRange range, boolean includePoseTrend) {
         Long owner = currentUser(principal, false).getId();
         if (page < 0 || size < 1 || size > 100) throw new ApiException(ErrorCode.VALIDATION_ERROR);
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "startedAt", "id"));
         var result = range == null ? records.findByOwnerId(owner, pageable)
                 : records.findByOwnerIdAndStartedAtGreaterThanEqualAndStartedAtLessThan(owner, range.startInclusive(), range.endExclusive(), pageable);
-        return new ExerciseRecordPage(result.getContent().stream().map(entity -> response(entity, false)).toList(), page, size, result.getTotalElements(), result.getTotalPages());
+        return new ExerciseRecordPage(result.getContent().stream().map(entity -> response(entity, false, includePoseTrend)).toList(), page, size, result.getTotalElements(), result.getTotalPages());
     }
     public ExerciseRecordCalendar calendar(JwtPrincipal principal, RecordDateRange range) {
         Long owner = currentUser(principal, false).getId();
@@ -125,12 +128,13 @@ public class ExerciseRecordService {
         return user;
     }
     private ExerciseRecordResponse response(ExerciseRecordEntity entity) {
-        return response(entity, true);
+        return response(entity, true, false);
     }
-    private ExerciseRecordResponse response(ExerciseRecordEntity entity, boolean includeMeasurements) {
+    private ExerciseRecordResponse response(ExerciseRecordEntity entity, boolean includeMeasurements, boolean includePoseTrend) {
         var r = mapper.readValue(entity.getPayload(), ExerciseRecordCreateRequest.class);
         return new ExerciseRecordResponse(entity.getId(), r.exerciseType(), r.startedAt(), r.endedAt(), r.durationMs(),
                 r.repetitionCount(), r.holdDurationMs(), r.score(), r.feedbackCodes(), entity.getCreatedAt(), r.sessionDetails(),
-                includeMeasurements ? r.poseMeasurements() : null);
+                includeMeasurements ? r.poseMeasurements() : null,
+                includePoseTrend ? com.scare.backend.domain.posefeedback.ReferencePoseAnalysis.trend(r) : null);
     }
 }

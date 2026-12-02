@@ -1,5 +1,6 @@
 package com.scare.app.ui.exercise
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +62,9 @@ fun ExerciseDetailScreen(exerciseType: ExerciseType, onBack: () -> Unit, onConti
                         }
                     }
                 }
+                ExerciseInfoCard(stringResource(R.string.exercise_detail_camera_title),
+                    stringResource(exerciseCameraViewsResource(exerciseType)), stringResource(exerciseCameraGuideResource(exerciseType)))
+                MuscleDiagram(exerciseType)
                 Text(stringResource(R.string.exercise_detail_instructions), color = ScareText,
                     style = ScareHeadingMedium.copy(fontSize = 17.sp))
                 Surface(Modifier.testTag("exercise_detail_steps"), color = ScareSurface, shape = RoundedCornerShape(ScareRadius.Card)) {
@@ -83,11 +88,29 @@ fun ExerciseDetailScreen(exerciseType: ExerciseType, onBack: () -> Unit, onConti
                 ExerciseInfoCard(stringResource(R.string.exercise_detail_safety_title),
                     stringResource(R.string.exercise_detail_safety_body),
                     detail = exerciseCautionResource(exerciseType)?.let { stringResource(it) }, warning = true)
-                ExerciseInfoCard(stringResource(R.string.exercise_detail_camera_title),
-                    stringResource(exerciseCameraGuideResource(exerciseType)), stringResource(R.string.exercise_detail_camera_body))
             }
             ScarePrimaryButton(stringResource(R.string.exercise_prepare), onContinue,
                 Modifier.fillMaxWidth().testTag("exercise_detail_continue"))
+        }
+    }
+}
+
+@Composable
+private fun MuscleDiagram(type: ExerciseType) {
+    val (image, muscles) = when (type) {
+        ExerciseType.SQUAT -> R.drawable.muscle_squat to "허벅지 앞·안쪽, 엉덩이, 허벅지 뒤"
+        ExerciseType.LUNGE -> R.drawable.muscle_lunge to "허벅지 앞·뒤, 엉덩이와 골반 옆"
+        ExerciseType.PUSH_UP -> R.drawable.muscle_push_up to "가슴, 어깨 앞, 팔 뒤, 배와 갈비뼈 옆"
+        ExerciseType.PLANK -> R.drawable.muscle_plank to "배와 옆구리, 등, 어깨 앞"
+    }
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(ScareRadius.Card), color = ScareSurface) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.padding(horizontal = 15.dp, vertical = 11.dp)) {
+                Text("주요 사용 근육", color = ScareText, style = ScareHeadingMedium)
+                Text(muscles, color = ScareTextMuted, style = ScareCaption)
+            }
+            Image(painterResource(image), contentDescription = "앞면과 뒷면 근육 그림. $muscles",
+                modifier = Modifier.fillMaxWidth().aspectRatio(0.75f).testTag("exercise_muscle_diagram"))
         }
     }
 }

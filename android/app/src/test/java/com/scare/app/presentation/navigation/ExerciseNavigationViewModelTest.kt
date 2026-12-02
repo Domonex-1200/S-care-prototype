@@ -3,6 +3,7 @@ package com.scare.app.presentation.navigation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
 import com.scare.app.analysis.common.ExerciseSessionStatus
+import com.scare.app.analysis.common.CameraView
 import com.scare.app.analysis.common.ExerciseType
 import com.scare.app.presentation.exercise.session.WorkoutUserEvent
 import com.scare.app.session.WorkoutSessionProgress
@@ -86,6 +87,16 @@ class ExerciseNavigationViewModelTest {
             assertEquals(12, entry.goal?.repetitionsPerSet)
             assertEquals(4, entry.goal?.setCount)
         }
+    }
+
+    @Test fun `squat always starts with a side camera requirement`() {
+        val squat = selectionNavigation()
+        assertTrue(squat.selectExercise(ExerciseType.SQUAT))
+        assertTrue(squat.continueFromDetail())
+        assertFalse(squat.startRepetitionSession(CameraView.FRONT))
+        assertFalse(squat.startRepetitionSession(CameraView.OBLIQUE))
+        assertTrue(squat.startRepetitionSession())
+        assertEquals(CameraView.SIDE, checkNotNull(squat.sessionEntry).selectedView)
     }
 
     @Test fun `plank requires setup before owner allocation and has no repetition goal`() {

@@ -8,6 +8,27 @@ import org.junit.Test
 
 class WorkoutSessionTimingTest {
     @Test
+    fun `rest exit freezes completed sets and records elapsed active and active with rest separately`() {
+        val f = SessionTestFixture(repetitions = 2, sets = 3)
+        f.controller.start()
+        f.clock.advance(5_000)
+        f.emit(0)
+        f.clock.advance(1_000)
+        f.emit(1)
+        f.clock.advance(1_000)
+        f.emit(2)
+        f.clock.advance(30_000)
+        f.controller.requestExit()
+        assertEquals(true, f.state.canSaveCompletedSetsOnExit)
+        f.clock.advance(2_000)
+        f.controller.confirmRestExit()
+        val outcome = checkNotNull(f.state.outcome)
+        assertEquals(WorkoutEndReason.REST_EXIT, outcome.reason)
+        assertEquals(listOf(2), outcome.completedSetRepetitions)
+        assertEquals(3, outcome.goal.setCount)
+        assertEquals(WorkoutPhaseTiming(39_000, 2_000, 32_000), outcome.timing)
+    }
+    @Test
     fun `start event captures UTC and includes initial TOP preparation time`() {
         val f = SessionTestFixture()
         f.clock.advance(5_000)
