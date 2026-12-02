@@ -57,11 +57,28 @@ private fun CameraSession(front: Boolean, switchCamera: () -> Unit,
     val executor = remember { Executors.newSingleThreadExecutor() }
     val lifetime = remember { CameraEffectLifecycle() }
     val view = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
+    val overlay = remember { PoseOverlaySmoother() }
     var frame by remember { mutableStateOf<PoseFrame?>(null) }
     var camera by remember { mutableStateOf<Camera?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var adjustments by remember { mutableStateOf(false) }
     val suspended by rememberUpdatedState(adjustments)
+    LaunchedEffect(adjustments) {
+        if (adjustments) {
+            overlay.reset()
+            frame = null
+        }
+    }
+    val overlayTimestamp = frame?.timestampMs
+    LaunchedEffect(overlayTimestamp) {
+        if (overlayTimestamp != null) {
+            kotlinx.coroutines.delay(PoseOverlaySmoother.MAX_GAP_MS)
+            if (frame?.timestampMs == overlayTimestamp) {
+                overlay.reset()
+                frame = null
+            }
+        }
+    }
     var minZoom by remember { mutableFloatStateOf(1f) }
     var maxZoom by remember { mutableFloatStateOf(1f) }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -70,6 +87,27 @@ private fun CameraSession(front: Boolean, switchCamera: () -> Unit,
     var maxExposure by remember { mutableIntStateOf(0) }
     var zoomRevision by remember { mutableLongStateOf(0L) }
     var exposureRevision by remember { mutableLongStateOf(0L) }
+    var zoomError by remember { mutableStateOf(false) }
+    val activeCamera = camera
+    DisposableEffect(activeCamera, owner) {
+        val zoomState = activeCamera?.cameraInfo?.zoomState
+        val observer = androidx.lifecycle.Observer<androidx.camera.core.ZoomState> {
+            minZoom = it.minZoomRatio
+            maxZoom = it.maxZoomRatio
+            zoom = it.zoomRatio
+        }
+        zoomState?.observe(owner, observer)
+        onDispose { zoomState?.removeObserver(observer) }
+    }
+    fun changeZoom(requested: Float) {
+        val control = camera?.cameraControl ?: return
+        val revision = ++zoomRevision
+        zoomError = false
+        val request = control.setZoomRatio(requested.coerceIn(minZoom, maxZoom))
+        request.addListener({ lifetime.runIfActive {
+            if (revision == zoomRevision) zoomError = runCatching { request.get() }.isFailure
+        } }, ContextCompat.getMainExecutor(context))
+    }
     val toolbarActions = remember(lifetime, front, interruption, switchCamera) {
         CameraToolbarActions(front, false,
             switchCamera = { lifetime.runIfActive { interruption(); switchCamera() } },
@@ -80,10 +118,17 @@ private fun CameraSession(front: Boolean, switchCamera: () -> Unit,
     val helper = remember {
         PoseLandmarkerHelper(context, object : PoseLandmarkerHelper.Listener {
             override fun onResults(value: PoseFrame) {
-                main.post { lifetime.runIfActive { frame = value; currentFrame(value) } }
+                main.post { lifetime.runIfActive {
+                    if (!suspended) frame = overlay.update(value)
+                    currentFrame(value)
+                } }
             }
             override fun onError(message: String) {
-                main.post { lifetime.runIfActive { problem = "자세 인식을 시작하지 못했어요. 카메라를 다시 선택해 주세요." } }
+                main.post { lifetime.runIfActive {
+                    overlay.reset()
+                    frame = null
+                    problem = "자세 인식을 시작하지 못했어요. 카메라를 다시 선택해 주세요."
+                } }
             }
         }, workoutInputProvider = { timestamp -> if (suspended) null else currentInput(timestamp) },
             onSourcedResult = { value, token ->
@@ -112,9 +157,6 @@ private fun CameraSession(front: Boolean, switchCamera: () -> Unit,
                         }
                     val bound = ready.bindToLifecycle(owner, selector, preview, analysis)
                     camera = bound
-                    bound.cameraInfo.zoomState.value?.let {
-                        minZoom = it.minZoomRatio; maxZoom = it.maxZoomRatio; zoom = it.zoomRatio
-                    }
                     val light = bound.cameraInfo.exposureState
                     if (light.isExposureCompensationSupported) {
                         minExposure = light.exposureCompensationRange.lower
@@ -132,7 +174,14 @@ private fun CameraSession(front: Boolean, switchCamera: () -> Unit,
             val owned = listOfNotNull(preview, analysis)
             if (owned.isNotEmpty()) provider?.unbind(*owned.toTypedArray())
             main.removeCallbacksAndMessages(null)
-            helper.close()
+            // Close the native landmarker after any analyzer call already on this executor.
+            executor.execute {
+                try {
+                    helper.close()
+                } catch (error: RuntimeException) {
+                    android.util.Log.w("CameraPreview", "Could not close pose analysis", error)
+                }
+            }
             executor.shutdown()
         } }
     }
@@ -146,20 +195,23 @@ private fun CameraSession(front: Boolean, switchCamera: () -> Unit,
     if (adjustments) AlertDialog(onDismissRequest = { interruption(); adjustments = false },
         title = { Text("카메라 조절") }, text = {
             Column {
-                Text("확대/축소: " + String.format(java.util.Locale.ROOT, "%.1f배", zoom))
-                Slider(zoom, { value ->
-                    zoom = value.coerceIn(minZoom, maxZoom)
-                    val revision = ++zoomRevision
-                    camera?.cameraControl?.setZoomRatio(zoom)?.let { request ->
-                        request.addListener({ lifetime.runIfActive {
-                            if (revision == zoomRevision) runCatching { request.get() }
-                                .onFailure { problem = "확대/축소를 적용하지 못했어요." }
-                        } }, ContextCompat.getMainExecutor(context))
+                Text("확대·축소 · " + String.format(java.util.Locale.ROOT, "%.2f배", zoom))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    OutlinedButton({ changeZoom(zoom - 0.1f) }, enabled = zoom > minZoom) { Text("−") }
+                    if (minZoom < 1f) {
+                        TextButton({ changeZoom(minZoom) }, enabled = zoom > minZoom) { Text("최대 화각") }
                     }
-                }, enabled = maxZoom > minZoom,
-                    valueRange = if (maxZoom > minZoom) minZoom..maxZoom else 1f..2f,
-                    modifier = Modifier.testTag("camera_zoom"))
-                if (maxZoom <= minZoom) Text("이 카메라는 확대/축소를 지원하지 않아요.")
+                    OutlinedButton({ changeZoom(zoom + 0.1f) }, enabled = zoom < maxZoom) { Text("+") }
+                }
+                if (maxZoom > minZoom) {
+                    Slider(zoom.coerceIn(minZoom, maxZoom), ::changeZoom, valueRange = minZoom..maxZoom,
+                        modifier = Modifier.testTag("camera_zoom"))
+                }
+                if (minZoom >= 1f) {
+                    Text(if (front) "전면 카메라는 1배 아래를 지원하지 않아요. 후면 카메라를 확인해 주세요."
+                        else "이 후면 카메라에서 사용할 수 있는 최소 배율은 1배예요.")
+                }
+                if (zoomError) Text("확대·축소를 적용하지 못했어요.", color = ScareError)
                 Text("밝기 보정: $exposure")
                 Slider(exposure.toFloat(), { value ->
                     exposure = value.roundToInt().coerceIn(minExposure, maxExposure)

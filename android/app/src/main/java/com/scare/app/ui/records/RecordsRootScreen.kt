@@ -31,9 +31,9 @@ fun RecordsRootScreen(onHome: () -> Unit, onExercises: () -> Unit, onMy: () -> U
     onDateSelected: (LocalDate) -> Unit = {}, onPreviousWeek: () -> Unit = {}, onNextWeek: () -> Unit = {},
     onExerciseFilterSelected: (ExerciseType?) -> Unit = {},
     records: com.scare.app.presentation.records.RecordsViewModel? = null,
-    aiFeedback: com.scare.app.presentation.records.AiFeedbackViewModel? = null) {
+    aiFeedback: com.scare.app.presentation.records.AiFeedbackViewModel? = null, onOpenAnalysis: ((Long) -> Unit)? = null) {
     if (records != null) {
-        ConnectedRecordsRootScreen(records, onHome, onExercises, onMy, modifier, aiFeedback)
+        ConnectedRecordsRootScreen(records, onHome, onExercises, onMy, modifier, aiFeedback, onOpenAnalysis)
         return
     }
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }

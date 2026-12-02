@@ -5,6 +5,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PreparationWindowTest {
+    @Test fun `recovery uses its own duration and counted rest still requires a valid pose`() {
+        val window = PreparationWindow(5000, 3000)
+        assertFalse(window.observe(TRACKING, true, true, 0))
+        assertEquals(5, window.view.remainingSeconds)
+        window.reset()
+        for (second in 0..2) {
+            assertFalse(window.observe(TRACKING, true, true, second * 1000L, recovering = true))
+            assertEquals(3 - second, window.view.remainingSeconds)
+        }
+        assertTrue(window.observe(TRACKING, true, true, 3000, recovering = true))
+        window.reset()
+        assertFalse(window.observe(NO_POSE, false, true, 4000, restAlreadyCounted = true))
+        assertTrue(window.observe(TRACKING, true, true, 4100, restAlreadyCounted = true))
+    }
     @Test fun `five seconds require continuously eligible observations`() {
         val window = PreparationWindow(5000)
         for (second in 0..4) {
@@ -31,6 +45,15 @@ class PreparationWindowTest {
         assertEquals(CameraReadiness.ADJUST, window.view.level)
         window.observe(TRACKING, false, true, 2)
         assertEquals(CameraReadiness.ADJUST, window.view.level)
+    }
+
+    @Test fun `a brief geometry or tracking miss does not restart an active countdown`() {
+        for (tracking in listOf(TRACKING, LOW_CONFIDENCE, NO_POSE)) {
+            val window = PreparationWindow(5_000)
+            for (ms in 0L..4_800L step 200L) window.observe(TRACKING, true, true, ms)
+            assertFalse(window.observe(tracking, false, true, 4_900))
+            assertTrue(window.observe(TRACKING, true, true, 5_000))
+        }
     }
     @Test fun `silent camera gap cannot complete preparation`() {
         val window = PreparationWindow(5000)

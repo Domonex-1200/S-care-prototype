@@ -10,6 +10,14 @@ public final class PasswordPolicy {
     public static final String NEW_PASSWORD_MESSAGE =
             "비밀번호는 8~20자의 영문 대소문자, 숫자, 특수문자를 포함해야 합니다.";
     private static final int MAX_BCRYPT_BYTES = 72;
+    private static final java.util.regex.Pattern SIGNUP_PATTERN =
+            java.util.regex.Pattern.compile("^(?=.*[A-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9])[!-~]{6,72}$");
+
+    public static final String SIGNUP_MESSAGE = "비밀번호는 6자 이상이며 영문 대문자, 숫자, 특수문자를 포함해야 합니다.";
+
+    public static boolean validForSignup(String password) {
+        return password != null && SIGNUP_PATTERN.matcher(password).matches();
+    }
 
     private PasswordPolicy() {
     }

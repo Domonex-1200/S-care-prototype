@@ -14,7 +14,8 @@ data class WorkoutSaveCandidate internal constructor(
     val startedAt: Instant,
     val endedAt: Instant,
     val durationMs: Long,
-    val poseMeasurements: List<RepetitionPoseMeasurement> = emptyList()
+    val poseMeasurements: List<RepetitionPoseMeasurement> = emptyList(),
+    val timing: WorkoutPhaseTiming? = null
 ) {
     val totalRepetitions: Int
         get() = completedSetRepetitions.sum() + currentSetRepetitions

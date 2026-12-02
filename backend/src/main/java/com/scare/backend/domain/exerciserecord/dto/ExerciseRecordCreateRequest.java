@@ -22,7 +22,15 @@ public record ExerciseRecordCreateRequest(
         Integer score,
         List<String> feedbackCodes,
         @JsonInclude(JsonInclude.Include.NON_NULL) ExerciseSessionDetails sessionDetails,
-        @JsonInclude(JsonInclude.Include.NON_NULL) tools.jackson.databind.JsonNode poseMeasurements) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) tools.jackson.databind.JsonNode poseMeasurements,
+        @JsonInclude(JsonInclude.Include.NON_NULL) tools.jackson.databind.JsonNode poseViewMeasurements) {
+
+    public ExerciseRecordCreateRequest(ExerciseType exerciseType, Instant startedAt, Instant endedAt,
+            Long durationMs, Integer repetitionCount, Long holdDurationMs, Integer score, List<String> feedbackCodes,
+            ExerciseSessionDetails sessionDetails, tools.jackson.databind.JsonNode poseMeasurements) {
+        this(exerciseType, startedAt, endedAt, durationMs, repetitionCount, holdDurationMs, score, feedbackCodes,
+                sessionDetails, poseMeasurements, null);
+    }
 
     public ExerciseRecordCreateRequest(ExerciseType exerciseType, Instant startedAt, Instant endedAt,
             Long durationMs, Integer repetitionCount, Long holdDurationMs, Integer score, List<String> feedbackCodes) {
@@ -37,13 +45,20 @@ public record ExerciseRecordCreateRequest(
     public ExerciseRecordCreateRequest {
         if (poseMeasurements != null && poseMeasurements.isNull()) poseMeasurements = null;
         if (poseMeasurements != null) poseMeasurements = poseMeasurements.deepCopy();
+        if (poseViewMeasurements != null) poseViewMeasurements = poseViewMeasurements.isNull() ? null : poseViewMeasurements.deepCopy();
     }
     @JsonIgnore
     @AssertTrue(message = "Pose measurements must match the exercise and collected session details.")
     public boolean isPoseMeasurementsValid() {
-        if (poseMeasurements == null) return true;
+        return validMeasurements(poseMeasurements, false) && validMeasurements(poseViewMeasurements, true);
+    }
+
+    private boolean validMeasurements(tools.jackson.databind.JsonNode source, boolean viewAware) {
+        if (source == null) return true;
         try {
-            var parsed = com.scare.backend.domain.posefeedback.PoseMeasurements.parse(poseMeasurements.toString(), exerciseType);
+            var parsed = viewAware
+                    ? com.scare.backend.domain.posefeedback.PoseMeasurements.parseViews(source.toString(), exerciseType)
+                    : com.scare.backend.domain.posefeedback.PoseMeasurements.parse(source.toString(), exerciseType);
             if (sessionDetails == null || !isSessionDetailsValid() || sessionDetails.sets() == null) return false;
             for (var set : parsed.sets()) {
                 if (set.number() > sessionDetails.sets().size()) return false;
@@ -59,7 +74,8 @@ public record ExerciseRecordCreateRequest(
     @JsonIgnore
     @AssertTrue(message = "Session details must have valid goals, ordered sets, matching totals and an allowed end reason.")
     public boolean isSessionDetailsValid() {
-        return SessionDetailsValidator.isValid(sessionDetails, exerciseType, repetitionCount, holdDurationMs);
+        return (sessionDetails == null || sessionDetails.timing() == null || sessionDetails.timing().matches(durationMs))
+                && SessionDetailsValidator.isValid(sessionDetails, exerciseType, repetitionCount, holdDurationMs);
     }
 
     @JsonIgnore

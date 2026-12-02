@@ -24,7 +24,7 @@ public class PoseEvaluationEntity {
     protected PoseEvaluationEntity() {}
     public PoseEvaluationEntity(Long recordId, Long ownerId) { this.recordId = recordId; this.ownerId = ownerId; }
     public static boolean eligible(ExerciseRecordCreateRequest request) {
-        return request.poseMeasurements() != null && request.sessionDetails() != null
+        return (request.poseMeasurements() != null || request.poseViewMeasurements() != null) && request.sessionDetails() != null
                 && request.sessionDetails().endReason() == EndReason.GOAL_COMPLETED;
     }
 }

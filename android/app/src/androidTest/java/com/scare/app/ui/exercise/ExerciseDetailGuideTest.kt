@@ -39,7 +39,7 @@ class ExerciseDetailGuideTest {
         steps.filterKeys{it!=type}.values.flatten().forEach{
             compose.onNodeWithText(resources.getString(it)).assertDoesNotExist()
         }
-        listOf(R.string.exercise_detail_safety_body,R.string.exercise_detail_camera_body).forEach{
+        listOf(R.string.exercise_detail_safety_body, exerciseCameraViewsResource(type), exerciseCameraGuideResource(type)).forEach{
             compose.onAllNodesWithText(resources.getString(it)).assertCountEquals(1)
             compose.onNodeWithText(resources.getString(it)).performScrollTo().assertIsDisplayed()
         }
@@ -71,7 +71,8 @@ class ExerciseDetailGuideTest {
             assertGuide(exercise)
             repeat(3){i->noTextOverflow(compose.onNodeWithTag("exercise_guide_step_${i+1}").performScrollTo())}
             cautions[exercise]?.let{noTextOverflow(compose.onNodeWithText(resources.getString(it)).performScrollTo())}
-            val camera=compose.onNodeWithText(resources.getString(R.string.exercise_detail_camera_body)).performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val camera=compose.onNodeWithText(resources.getString(exerciseCameraViewsResource(exercise)))
+                .performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val cta=compose.onNodeWithTag("exercise_detail_continue").assertIsDisplayed().assertHeightIsAtLeast(48.dp).fetchSemanticsNode().boundsInRoot
             assertTrue(camera.bottom<=cta.top)
             compose.onNodeWithTag("exercise_detail_continue").performClick()

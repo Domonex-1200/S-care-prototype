@@ -28,7 +28,7 @@ class PlankSetupNavigationTest {
         val entry = checkNotNull(n.sessionEntry)
         assertNull(entry.goal)
         assertEquals(PlankWorkoutGoal(40000, 2), entry.plankConfig?.goal)
-        assertEquals(PlankThresholds.INITIAL, entry.plankConfig?.thresholds)
+        assertEquals(PlankThresholds.CAMERA_PILOT, entry.plankConfig?.thresholds)
         n.editPlankHold("1"); n.editPlankSets("1")
         assertFalse(n.startPlankSession()); assertSame(entry, n.sessionEntry)
         assertEquals(40000L, entry.plankConfig?.goal?.holdDurationMsPerSet)

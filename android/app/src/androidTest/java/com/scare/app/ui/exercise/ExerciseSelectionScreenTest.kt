@@ -52,9 +52,9 @@ class ExerciseSelectionScreenTest {
             compose.onNodeWithText(it).assertExists()
         }
         compose.onNodeWithText("CHOOSE YOUR WORKOUT").assertIsDisplayed()
-        compose.onNodeWithTag("exercise_preparation_note").performScrollTo()
-        compose.onNodeWithText("운동 시작 전 준비 화면에서 목표를 설정할 수 있어요.").assertIsDisplayed()
-        compose.onNodeWithText("횟수 · 세트 · 카메라 배치").assertIsDisplayed()
+        compose.onNodeWithTag("exercise_preparation_note").assertDoesNotExist()
+        compose.onNodeWithText("운동 시작 전 준비 화면에서 목표를 설정할 수 있어요.").assertDoesNotExist()
+        compose.onNodeWithText("횟수 · 세트 · 카메라 배치").assertDoesNotExist()
         compose.onNodeWithText("9:41").assertDoesNotExist()
         compose.runOnIdle { assertTrue(selected.isEmpty()) }
     }
@@ -94,11 +94,10 @@ class ExerciseSelectionScreenTest {
             compose.onNodeWithTag("exercise_card_${type.name}").performScrollTo().assertIsDisplayed()
                 .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()
         }
-        compose.onNodeWithTag("exercise_preparation_note").performScrollTo().assertIsDisplayed()
-        val note = compose.onNodeWithTag("exercise_preparation_note").fetchSemanticsNode().boundsInRoot
+        val lastCard = compose.onNodeWithTag("exercise_card_PLANK").fetchSemanticsNode().boundsInRoot
         val barAfter = compose.onNodeWithTag("exercise_selection_bottom_bar").fetchSemanticsNode().boundsInRoot
         assertEquals(barBefore.top, barAfter.top)
-        assertTrue(note.bottom <= barAfter.top + 1f)
+        assertTrue(lastCard.bottom <= barAfter.top + 1f)
         compose.onNodeWithText("운동").assertIsDisplayed().assertIsSelected()
         compose.runOnIdle { assertEquals(ExerciseType.entries.toList(), selected) }
         saveScreenshot("exercise-selection-large-font-bottom.png")

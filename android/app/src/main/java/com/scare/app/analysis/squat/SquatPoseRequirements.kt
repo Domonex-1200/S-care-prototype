@@ -20,6 +20,8 @@ object SquatPoseRequirements {
             PoseLandmark.RIGHT_ANKLE
         )
 
+    internal val frontMovement = (leftSide + rightSide) - setOf(PoseLandmark.LEFT_KNEE, PoseLandmark.RIGHT_KNEE)
+
     fun forSide(
         side: SquatSide
     ): Set<PoseLandmark> =

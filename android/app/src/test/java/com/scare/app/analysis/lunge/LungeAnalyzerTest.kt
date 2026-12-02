@@ -15,6 +15,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LungeAnalyzerTest {
+    @Test
+    fun `camera lunge accepts the small depth margin without counting a shallow bend`() {
+        for ((angle, expected) in listOf(112.0 to 1, 114.0 to 1, 116.0 to 1, 116.5 to 0, 130.0 to 0)) {
+            val analyzer = LungeAnalyzer(PoseQualityThresholds(0.5f, 0.5f), LungeThresholds.CAMERA_PILOT)
+            val top = topFrame(1_000, leftAnkleX = 0.75f)
+            analyzer.analyze(top)
+            analyzer.analyze(leftFrame(1_150, angle))
+            assertEquals("front knee at $angle degrees", expected,
+                analyzer.analyze(top.copy(timestampMs = 1_300)).repetitionCount)
+        }
+    }
+
+    @Test
+    fun `fast lunge accepts visible knees and one shoulder`() {
+        val analyzer = analyzer()
+        analyzer.analyze(topFrame(1_000))
+        val bottom = leftFrame(1_140, 95.0).let { it.copy(points = it.points - PoseLandmark.RIGHT_SHOULDER) }
+        assertEquals(LungePhase.BOTTOM, analyzer.analyze(bottom).phase)
+        assertEquals(1, analyzer.analyze(topFrame(1_280, leftAnkleX = 0.75f)).repetitionCount)
+    }
 
     @Test
     fun `top frame prepares repetition tracking`() {

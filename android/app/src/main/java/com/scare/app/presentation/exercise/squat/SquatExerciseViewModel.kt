@@ -10,6 +10,7 @@ import com.scare.app.pose.PoseFrame
 import android.os.Handler
 import android.os.Looper
 import com.scare.app.analysis.common.ExerciseSessionStatus
+import com.scare.app.analysis.common.CameraView
 import com.scare.app.analysis.common.ExerciseType
 import com.scare.app.analysis.common.PoseQualityThresholds
 import com.scare.app.analysis.squat.SquatThresholds
@@ -64,7 +65,8 @@ class SquatExerciseViewModel(
         goal: RepetitionWorkoutGoal,
         clock: SessionClock,
         poseQualityThresholds: PoseQualityThresholds,
-        thresholds: SquatThresholds = SquatThresholds.INITIAL, preparationDelayMs: Long? = null
+        thresholds: SquatThresholds = SquatThresholds.INITIAL, preparationDelayMs: Long? = null, recoveryDelayMs: Long? = preparationDelayMs,
+        guideCameraView: Boolean = false, selectedView: CameraView? = null
     ) {
         check(!isClosed)
         require(goal.exerciseType == ExerciseType.SQUAT)
@@ -73,7 +75,8 @@ class SquatExerciseViewModel(
             "An active or unresolved session cannot be replaced"
         }
         runtime?.close()
-        runtime = WorkoutSessionRuntime(goal, clock, RepetitionAnalyzerBinding.squat(poseQualityThresholds, thresholds), preparationDelayMs)
+        runtime = WorkoutSessionRuntime(goal, clock, RepetitionAnalyzerBinding.squat(poseQualityThresholds, thresholds),
+            preparationDelayMs, recoveryDelayMs, poseQualityThresholds.takeIf { guideCameraView || selectedView != null }, selectedView)
         lastSessionTransition = null
         uiState = SquatExerciseUiState(session = runtime?.snapshot())
     }
@@ -81,6 +84,8 @@ class SquatExerciseViewModel(
     /** Safe on the capture thread; captures ownership before asynchronous inference. */
     fun capturePoseInput(timestampMs: Long): PoseInputToken? =
         if (isClosed) null else runtime?.captureInput(timestampMs)
+
+    internal fun diagnosticSnapshot() = runtime?.diagnosticSnapshot()
 
     /** May arrive on MediaPipe's callback thread. Queued old results retain their original token. */
     fun onSourcedPoseFrame(frame: PoseFrame, token: PoseInputToken?) {

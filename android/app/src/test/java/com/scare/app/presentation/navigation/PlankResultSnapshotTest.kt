@@ -23,7 +23,7 @@ class PlankResultSnapshotTest {
         fun feed(time: Long) = runtime.onFrame(plankFrame(time), runtime.captureInput(time))
         feed(1000); assertNull(exerciseResultSnapshot(runtime.snapshot()))
         clock.now = 65000; clock.utc = clock.utc.plusSeconds(65)
-        feed(3000)
+        feed(1400); feed(1800); feed(2200)
         val final = runtime.snapshot()
         var cleared = 0
         var atClear: ExerciseResultSnapshot? = null

@@ -15,6 +15,9 @@ sealed interface UserProfileReadResult {
 
 /** Reuses the app's provider, without retaining profile data or logging response bodies. */
 class UserProfileRepository(private val api: UserApi?, private val tokens: AccessTokenProvider) {
+    suspend fun linkGoogle(idToken: String): UserProfileReadResult =
+        execute { client, token -> client.linkGoogle(token, idToken) }
+
     suspend fun getMyProfile(): UserProfileReadResult = execute { client, token -> client.getMe(token) }
     suspend fun updateMyProfile(request: ProfileUpdateRequest): UserProfileReadResult =
         execute { client, token -> client.patchMe(token, request) }

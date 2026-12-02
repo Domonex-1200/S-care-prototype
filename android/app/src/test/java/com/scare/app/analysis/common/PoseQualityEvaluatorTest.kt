@@ -131,6 +131,24 @@ class PoseQualityEvaluatorTest {
         assertEquals(PoseTrackingStatus.TRACKING, result)
     }
 
+    @Test
+    fun `required joint outside the captured image is not measurable even with high confidence`() {
+        val complete = completeFrame()
+        val ankle = complete.points.getValue(PoseLandmark.LEFT_ANKLE)
+        for (x in listOf(-0.02f, 1.02f, Float.NaN, Float.POSITIVE_INFINITY)) {
+            val frame = complete.copy(points = complete.points + (ankle.landmark to ankle.copy(x = x)))
+            assertEquals(PoseTrackingStatus.LOW_CONFIDENCE,
+                PoseQualityEvaluator.evaluate(frame, requiredLandmarks, thresholds))
+        }
+    }
+
+    @Test
+    fun `invalid confidence is different from absent confidence`() {
+        val frame = completeFrame(kneeVisibility = Float.NaN)
+        assertEquals(PoseTrackingStatus.LOW_CONFIDENCE,
+            PoseQualityEvaluator.evaluate(frame, requiredLandmarks, thresholds))
+    }
+
     private fun completeFrame(
         kneeVisibility: Float? = 0.9f,
         kneePresence: Float? = 0.9f

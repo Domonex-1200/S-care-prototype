@@ -21,7 +21,8 @@ import com.scare.app.R
 internal fun ProfileEditScreen(profile: UserProfileResponse, edit: ProfileEditState,
     nickname: (String) -> Unit, gender: (ProfileGender?) -> Unit, height: (String) -> Unit,
     weight: (String) -> Unit, birth: (String) -> Unit, save: () -> Unit, cancel: () -> Unit,
-    home: () -> Unit, exercises: () -> Unit, records: (() -> Unit)?, modifier: Modifier = Modifier) {
+    home: () -> Unit, exercises: () -> Unit, records: (() -> Unit)?, modifier: Modifier = Modifier,
+    selectedTab: ScareBottomTab = ScareBottomTab.My) {
     BackHandler { if (!edit.saving) cancel() }
     Surface(modifier.fillMaxSize().testTag("my_profile_edit"), color = ScareBackground) {
         Column(Modifier.safeDrawingPadding().imePadding().padding(20.dp)) {
@@ -55,7 +56,7 @@ internal fun ProfileEditScreen(profile: UserProfileResponse, edit: ProfileEditSt
                 ScarePrimaryButton(stringResource(R.string.profile_edit_save), save, Modifier.fillMaxWidth().testTag("profile_edit_save"), loading = edit.saving)
                 TextButton(cancel, Modifier.fillMaxWidth().testTag("profile_edit_cancel"), enabled = !edit.saving) { Text(stringResource(R.string.profile_edit_cancel)) }
             }
-            ScareBottomBar(ScareBottomTab.My, onTabSelected = {
+            ScareBottomBar(selectedTab, onTabSelected = {
                 when (it) {
                     ScareBottomTab.Home -> home()
                     ScareBottomTab.Exercise -> exercises()

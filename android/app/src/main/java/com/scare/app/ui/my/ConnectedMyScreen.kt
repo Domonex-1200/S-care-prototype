@@ -27,7 +27,7 @@ fun ConnectedMyScreen(viewModel: MyProfileViewModel, onHome: () -> Unit, onExerc
     val visible = if (state.authRevision == revision) state else MyProfileUiState(authRevision = revision)
     val profile = visible.profile
     val edit = visible.edit
-    if (panel != null) {
+    if (panel == "goals" || panel == "settings") {
         WorkoutSettingsScreen(goals = panel == "goals", onBack = { panel = null }, modifier = modifier)
         return
     }
@@ -39,8 +39,18 @@ fun ConnectedMyScreen(viewModel: MyProfileViewModel, onHome: () -> Unit, onExerc
     }
     MyScreen(onHome, onExercises, modifier, onOpenRecords, profileContent = {
         MyProfileContent(visible, viewModel::refresh)
+        if (profile?.provider == com.scare.app.data.remote.ProfileProvider.LOCAL &&
+            com.scare.app.BuildConfig.SCARE_GOOGLE_CLIENT_ID.isNotBlank()) {
+            com.scare.app.ui.auth.GoogleAccountButton(label = R.string.auth_google_link,
+                enabled = !visible.linkingGoogle, submit = viewModel::linkGoogle)
+            visible.googleLinkFailure?.let { status ->
+                Text(stringResource(if (status == 409) R.string.auth_google_link_conflict else R.string.auth_google_error),
+                    color = ScareError, style = ScareCaption)
+            }
+        } else if (profile?.provider == com.scare.app.data.remote.ProfileProvider.GOOGLE) {
+            Text(stringResource(R.string.auth_google_linked), color = ScareTextMuted, style = ScareCaption)
+        }
     }, onEditProfile = if (visible.status == MyProfileStatus.CONTENT) viewModel::beginEdit else null, onLogout = onLogout, onChangePassword = onChangePassword, onWithdraw = onWithdraw,
-        onBody = if (visible.status == MyProfileStatus.CONTENT) viewModel::beginBodyEdit else null,
         onGoals = { panel = "goals" }, onSettings = { panel = "settings" })
 }
 
@@ -54,9 +64,11 @@ private fun MyProfileContent(state: MyProfileUiState, retry: () -> Unit) {
         MyProfileStatus.CONTENT -> {
             val profile = state.profile ?: return
             val missing = stringResource(R.string.my_profile_missing)
-            Text(profile.nickname?.takeIf { it.isNotBlank() } ?: stringResource(R.string.my_profile_nickname_missing),
-                Modifier.testTag("my_profile_nickname"), color = ScareText, style = ScareHeadingMedium)
-            Text(profile.email, Modifier.testTag("my_profile_email"), color = ScarePrimary, style = ScareBody)
+            ProfilePhotoEditor {
+                Text(profile.nickname?.takeIf { it.isNotBlank() } ?: stringResource(R.string.my_profile_nickname_missing),
+                    Modifier.testTag("my_profile_nickname"), color = ScareText, style = ScareHeadingMedium)
+                Text(profile.email, Modifier.testTag("my_profile_email"), color = ScareTextMuted, style = ScareCaption)
+            }
             Text(stringResource(R.string.my_profile_height, profile.height?.let { it.toString() + " cm" } ?: missing),
                 color = ScareTextMuted, style = ScareCaption)
             Text(stringResource(R.string.my_profile_weight, profile.weight?.let { it.toString() + " kg" } ?: missing),

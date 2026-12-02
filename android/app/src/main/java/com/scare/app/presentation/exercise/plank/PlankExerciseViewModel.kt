@@ -30,16 +30,20 @@ class PlankExerciseViewModel(
 
     /** Configure/events/publication run on the UI owner thread; capture may run on CameraX. */
     fun configureSession(clock: SessionClock, poseQualityThresholds: PoseQualityThresholds,
-        thresholds: PlankThresholds = PlankThresholds.INITIAL, config: PlankSessionConfig? = null, preparationDelayMs: Long? = null) {
+        thresholds: PlankThresholds = PlankThresholds.INITIAL, config: PlankSessionConfig? = null,
+        preparationDelayMs: Long? = null, recoveryDelayMs: Long? = preparationDelayMs, guideCameraView: Boolean = false) {
         check(!isClosed)
         checkReplaceable()
         runtime?.close()
-        runtime = PlankHoldRuntime(clock, PlankAnalyzer(poseQualityThresholds, config?.thresholds ?: thresholds), config, preparationDelayMs)
+        runtime = PlankHoldRuntime(clock, PlankAnalyzer(poseQualityThresholds, config?.thresholds ?: thresholds),
+            config, preparationDelayMs, recoveryDelayMs, poseQualityThresholds.takeIf { guideCameraView })
         uiState = PlankExerciseUiState(session = runtime?.snapshot())
     }
 
     fun capturePoseInput(timestampMs: Long): PoseInputToken? =
         if (isClosed) null else runtime?.captureInput(timestampMs)
+
+    internal fun diagnosticSnapshot() = runtime?.diagnosticSnapshot()
 
     /** There is deliberately no unsourced analysis entry point. */
     fun onSourcedPoseFrame(frame: PoseFrame, token: PoseInputToken?) {

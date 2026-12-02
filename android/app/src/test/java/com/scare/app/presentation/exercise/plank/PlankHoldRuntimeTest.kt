@@ -4,10 +4,12 @@ import com.scare.app.analysis.common.ExerciseSessionStatus
 import com.scare.app.analysis.common.FeedbackSeverity
 import com.scare.app.analysis.common.PoseTrackingStatus
 import com.scare.app.analysis.plank.PlankAnalyzer
+import com.scare.app.analysis.plank.PlankThresholds
 import com.scare.app.pose.PoseFrame
 import com.scare.app.presentation.exercise.session.WorkoutUserEvent.*
 import com.scare.app.session.WorkoutEventDisposition
 import com.scare.app.session.WorkoutSessionProgress
+import com.scare.app.session.PlankWorkoutGoal
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -38,6 +40,31 @@ class PlankHoldRuntimeTest {
         feed(plankFrame(3000))
         assertEquals(2000L, accepted())
         assertEquals(0L, runtime.snapshot().durationMs) // Independent session clock.
+    }
+
+    @Test fun `five seconds of prep contribute zero to a three second hold and a brief loss adds no time`() {
+        val config = PlankSessionConfig(PlankWorkoutGoal(3_000L, 1), PlankThresholds.INITIAL, 450L)
+        val session = PlankHoldRuntime(clock, PlankAnalyzer(plankQuality), config, 5_000L, 3_000L)
+        session.onUserEvent(START)
+        fun frame(time: Long, missing: Boolean = false): Long? {
+            clock.now = time
+            val pose = plankFrame(time)
+            val input = if (missing) pose.copy(points = emptyMap()) else pose
+            return session.onFrame(input, session.captureInput(time))?.holdDurationMs
+        }
+        for (time in 0L until 5_000L step 200L) {
+            assertEquals(0L, frame(time))
+            assertEquals(WorkoutSessionProgress.PREPARING, session.snapshot().progress)
+        }
+        assertEquals(0L, frame(5_000))
+        assertEquals(WorkoutSessionProgress.MEASURING, session.snapshot().progress)
+        assertEquals(200L, frame(5_200))
+        assertEquals(200L, frame(5_400, missing = true))
+        assertEquals(WorkoutSessionProgress.MEASURING, session.snapshot().progress)
+        assertEquals(200L, frame(5_600))
+        for (time in 5_800L..8_400L step 200L) frame(time)
+        assertEquals(3_000L, session.snapshot().acceptedHoldDurationMs)
+        assertEquals(WorkoutSessionProgress.FINISHED, session.snapshot().progress)
     }
 
     @Test fun `warning posture is valid according to existing analyzer`() {

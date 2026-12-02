@@ -17,6 +17,7 @@ import com.scare.app.pose.PoseFrame
 import com.scare.app.pose.PoseLandmark
 import com.scare.app.pose.PosePoint
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.sqrt
 
 class PlankAnalyzer(
@@ -38,7 +39,11 @@ class PlankAnalyzer(
             return trackingFailureResult(frame, PoseTrackingStatus.NO_POSE)
         }
 
-        val side = selectedSide ?: selectInitialSide(frame)
+        val side = selectedSide?.takeUnless {
+            thresholds.maxInclinationFromHorizontalDeg != null && PoseQualityEvaluator.evaluate(
+                frame, PlankPoseRequirements.forSide(it), poseQualityThresholds
+            ) != PoseTrackingStatus.TRACKING
+        } ?: selectInitialSide(frame)
             ?: return trackingFailureResult(frame, PoseTrackingStatus.LOW_CONFIDENCE)
 
         val trackingStatus = PoseQualityEvaluator.evaluate(
@@ -53,32 +58,48 @@ class PlankAnalyzer(
         val metrics = calculateMetrics(frame, side)
             ?: return trackingFailureResult(frame, PoseTrackingStatus.LOW_CONFIDENCE)
 
-        if (selectedSide == null) {
-            selectedSide = side
-        }
-
         measure?.invoke(PoseAngleSample(frame.timestampMs, mapOf(
             PoseAngle.ELBOW to metrics.elbowAngle,
             PoseAngle.BODY_ALIGNMENT to metrics.bodyAngle,
             PoseAngle.KNEE to metrics.kneeAngle
         ), MeasuredSide.valueOf(side.name)))
 
-        val feedback = evaluateFeedback(metrics)
+        val feedback = evaluateFeedback(metrics).toMutableList()
+        if (thresholds.maxInclinationFromHorizontalDeg != null && hasClearlyBentOtherKnee(frame, side) &&
+            feedback.none { it.code == PlankFeedbackCode.KNEE_BENT && it.severity == FeedbackSeverity.ERROR }
+        ) {
+            feedback += feedback(PlankFeedbackCode.KNEE_BENT, FeedbackSeverity.ERROR, BodyPart.KNEE)
+        }
         if (feedback.any { it.severity == FeedbackSeverity.ERROR }) {
             pauseHold()
             return successResult(frame, PlankPhase.READY, feedback)
         }
 
+        selectedSide = side
         accumulateHold(frame.timestampMs)
         currentPhase = PlankPhase.HOLDING
         return successResult(frame, currentPhase, feedback)
     }
 
     override fun reset() {
-        currentPhase = PlankPhase.READY
         accumulatedHoldDurationMs = 0
-        lastValidTimestampMs = null
+        resetTracking()
+    }
+
+    internal fun resetTracking() {
+        pauseHold()
         selectedSide = null
+    }
+
+    private fun hasClearlyBentOtherKnee(frame: PoseFrame, side: PlankSide): Boolean {
+        val joints = if (side == PlankSide.LEFT)
+            listOf(PoseLandmark.RIGHT_HIP, PoseLandmark.RIGHT_KNEE, PoseLandmark.RIGHT_ANKLE)
+        else listOf(PoseLandmark.LEFT_HIP, PoseLandmark.LEFT_KNEE, PoseLandmark.LEFT_ANKLE)
+        if (PoseQualityEvaluator.evaluate(frame, joints.toSet(), poseQualityThresholds) != PoseTrackingStatus.TRACKING)
+            return false
+        val (hip, knee, ankle) = joints.map(frame.points::getValue)
+        val angle = AngleCalculator.calculateAngle(hip, knee, ankle, frame.sourceWidth, frame.sourceHeight)
+        return angle.isFinite() && angle < CLEARLY_BENT_KNEE_DEG
     }
 
     private fun selectInitialSide(frame: PoseFrame): PlankSide? {
@@ -97,6 +118,14 @@ class PlankAnalyzer(
             leftTracking && !rightTracking -> PlankSide.LEFT
             rightTracking && !leftTracking -> PlankSide.RIGHT
             leftTracking && rightTracking -> {
+                if (thresholds.maxInclinationFromHorizontalDeg != null) {
+                    val validSides = PlankSide.entries.filter { side ->
+                        calculateMetrics(frame, side)?.let { metrics ->
+                            evaluateFeedback(metrics).none { it.severity == FeedbackSeverity.ERROR }
+                        } == true
+                    }
+                    if (validSides.size == 1) return validSides.single()
+                }
                 if (sideConfidenceScore(frame, PlankSide.RIGHT) > sideConfidenceScore(frame, PlankSide.LEFT)) {
                     PlankSide.RIGHT
                 } else {
@@ -154,11 +183,19 @@ class PlankAnalyzer(
             return null
         }
 
-        return PlankMetrics(elbowAngle, shoulderElbowOffset, bodyAngle, kneeAngle)
+        val dx = (points.shoulder.x - points.ankle.x).toDouble() * frame.sourceWidth
+        val dy = (points.shoulder.y - points.ankle.y).toDouble() * frame.sourceHeight
+        val inclination = Math.toDegrees(atan2(abs(dy), abs(dx)))
+        return PlankMetrics(elbowAngle, shoulderElbowOffset, bodyAngle, kneeAngle, inclination)
     }
 
     private fun evaluateFeedback(metrics: PlankMetrics): List<PostureFeedback> {
         val feedback = mutableListOf<PostureFeedback>()
+
+        val maxInclination = thresholds.maxInclinationFromHorizontalDeg
+        if (maxInclination != null && metrics.inclination > maxInclination) {
+            feedback += feedback(PlankFeedbackCode.POSITION_NOT_HORIZONTAL, FeedbackSeverity.ERROR, BodyPart.TORSO)
+        }
 
         if (metrics.elbowAngle < thresholds.elbowMinDeg - ANGLE_EPSILON_DEG ||
             metrics.elbowAngle > thresholds.elbowMaxDeg + ANGLE_EPSILON_DEG
@@ -276,10 +313,12 @@ class PlankAnalyzer(
         val elbowAngle: Double,
         val shoulderElbowOffset: Double,
         val bodyAngle: Double,
-        val kneeAngle: Double
+        val kneeAngle: Double,
+        val inclination: Double
     )
 
     private companion object {
+        const val CLEARLY_BENT_KNEE_DEG = 125.0
         const val ANGLE_EPSILON_DEG = 1e-4
         const val OFFSET_EPSILON = 1e-6
     }

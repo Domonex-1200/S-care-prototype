@@ -40,11 +40,39 @@ class PoseFeedbackTests {
         assertNull(score(fixture(ExerciseType.LUNGE).replace("\"LEFT\"", "null"), ExerciseType.LUNGE, 1).score());
         assertEquals(93, score(fixture(ExerciseType.PUSH_UP).replace("90,", "105,"), ExerciseType.PUSH_UP, 1).score());
         assertNull(score(fixture(ExerciseType.PUSH_UP).replace("\"ELBOW\": 90", "\"ELBOW\": null"), ExerciseType.PUSH_UP, 1).score());
-        assertEquals(97, score(fixture(ExerciseType.PLANK).replace("171,", "168,"), ExerciseType.PLANK, 1).score());
+        assertNull(score(fixture(ExerciseType.PLANK).replace("171,", "168,"), ExerciseType.PLANK, 1).score());
         var missingRange = mapper.readTree(fixture(ExerciseType.PLANK));
         ((tools.jackson.databind.node.ObjectNode) missingRange.path("sets").path(0).path("angleRangesDeg")).remove("BODY_ALIGNMENT");
         assertNull(score(mapper.writeValueAsString(missingRange), ExerciseType.PLANK, 1).score());
     }
+    @Test void shallowerAcceptedLungeStillLowersReferenceScore() throws Exception {
+        String lunge = fixture(ExerciseType.LUNGE);
+        assertEquals(78, score(lunge.replace("85,", "112,"), ExerciseType.LUNGE, 1).score());
+        assertEquals(74, score(lunge.replace("85,", "114,"), ExerciseType.LUNGE, 1).score());
+    }
+
+    @Test void pushUpElbowFlexionAloneDoesNotClaimExcessiveDepth() throws Exception {
+        var fixture = fixture(ExerciseType.PUSH_UP);
+        var deep = score(fixture.replace("90,", "58.5,").replace("170", "153.7"), ExerciseType.PUSH_UP, 1);
+        assertEquals(100, deep.score());
+        assertEquals("pilot-2", deep.rubricVersion());
+        assertTrue(deep.sets().getFirst().evidence().stream().allMatch(row -> row.status() == PilotPoseScorer.Status.MET));
+        assertEquals(88, score(fixture.replace("170", "132"), ExerciseType.PUSH_UP, 1).score());
+        assertTrue(score(fixture.replace("174", "155"), ExerciseType.PUSH_UP, 1).score() < 100);
+    }
+
+    @Test void plankScoresOnlySupportedRangesAndKeepsMixedMeasurementsUnrated() throws Exception {
+        var fixture = fixture(ExerciseType.PLANK);
+        var mixed = score(fixture.replace("167,", "146,"), ExerciseType.PLANK, 1);
+        assertEquals(100, mixed.score()); // Body and elbow account for 80% of the rubric.
+        assertEquals(PilotPoseScorer.Status.NOT_EVALUABLE, mixed.sets().getFirst().evidence().getLast().status());
+        assertEquals(146, mixed.sets().getFirst().evidence().getLast().observedRangeDeg().min());
+        var low = score(fixture.replace("171,", "151,").replace("178", "163"), ExerciseType.PLANK, 1);
+        assertEquals(88, low.score());
+        assertEquals(PilotPoseScorer.Status.NOT_MET, low.sets().getFirst().evidence().getFirst().status());
+        assertNull(score(fixture.replace("171,", "151,"), ExerciseType.PLANK, 1).score());
+    }
+
     private String repetitions(int rows, int incomplete) throws Exception {
         var root = mapper.readTree(fixture(ExerciseType.SQUAT));
         var set = (tools.jackson.databind.node.ObjectNode) root.path("sets").path(0);

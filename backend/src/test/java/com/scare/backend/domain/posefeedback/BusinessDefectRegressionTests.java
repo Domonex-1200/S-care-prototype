@@ -39,13 +39,13 @@ class BusinessDefectRegressionTests {
         String otp = verifications.findFirstByEmailOrderByIdDesc(email).orElseThrow().getVerificationCode();
         var ticket = auth.verifyCode(new EmailVerifyCodeRequest(email, otp)).verificationTicket();
         assertThrows(com.scare.backend.global.error.ApiException.class,
-                () -> auth.signup(new SignupRequest(email, "unrelated-client-password")));
+                () -> auth.signup(new SignupRequest(email, "Unrelated-client1!")));
         assertThrows(com.scare.backend.global.error.ApiException.class,
-                () -> auth.signup(new SignupRequest(email, "unrelated-client-password", "wrong-proof")));
-        assertNotNull(auth.signup(new SignupRequest(email, "actual-client-password", ticket)));
-        assertNotNull(auth.login(new LoginRequest(email, "actual-client-password")));
+                () -> auth.signup(new SignupRequest(email, "Unrelated-client1!", "wrong-proof")));
+        assertNotNull(auth.signup(new SignupRequest(email, "Actual-client1!", ticket)));
+        assertNotNull(auth.login(new LoginRequest(email, "Actual-client1!")));
         assertThrows(com.scare.backend.global.error.ApiException.class,
-                () -> auth.signup(new SignupRequest(email, "actual-client-password", ticket)));
+                () -> auth.signup(new SignupRequest(email, "Actual-client1!", ticket)));
     }
 
     @Test void wrongVerificationAttemptsLockTheCodeAfterFiveFailures() {

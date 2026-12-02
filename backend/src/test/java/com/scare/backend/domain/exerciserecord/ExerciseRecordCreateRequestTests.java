@@ -1,6 +1,7 @@
 package com.scare.backend.domain.exerciserecord;
 
 import com.scare.backend.domain.exerciserecord.dto.ExerciseRecordCreateRequest;
+import com.scare.backend.domain.exerciserecord.details.ExerciseSessionDetails;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
@@ -83,6 +84,24 @@ class ExerciseRecordCreateRequestTests {
         assertEquals(120000L, request.durationMs());
         assertValid(new ExerciseRecordCreateRequest(
                 ExerciseType.SQUAT, START, START, 0L, 0, null, null, null));
+    }
+
+    @Test
+    void optionalTimingRoundTripsAndRejectsDurationsOutsideTheirPhaseOrder() {
+        var goal = new ExerciseSessionDetails.Goal(3, 5, null);
+        var sets = List.of(new ExerciseSessionDetails.SetResult(1, ExerciseSessionDetails.SetStatus.COMPLETED, 5, null));
+        var reason = ExerciseSessionDetails.EndReason.PARTIAL_RECORD_SAVED;
+        var valid = new ExerciseRecordCreateRequest(ExerciseType.SQUAT, START, START, 45_000L, 5, null, null, List.of(),
+                new ExerciseSessionDetails(1, goal, sets, reason, new ExerciseSessionDetails.Timing(45_000L, 10_000L, 40_000L)));
+        assertValid(valid);
+        assertEquals(valid, mapper.readValue(mapper.writeValueAsString(valid), ExerciseRecordCreateRequest.class));
+        for (var invalid : List.of(new ExerciseSessionDetails.Timing(45_001L, 10_000L, 40_000L),
+                new ExerciseSessionDetails.Timing(45_000L, 40_000L, 10_000L),
+                new ExerciseSessionDetails.Timing(45_000L, 10_000L, 46_000L),
+                new ExerciseSessionDetails.Timing(45_000L, null, 40_000L))) {
+            assertInvalid(new ExerciseRecordCreateRequest(ExerciseType.SQUAT, START, START, 45_000L, 5, null, null, List.of(),
+                    new ExerciseSessionDetails(1, goal, sets, reason, invalid)));
+        }
     }
 
     @Test

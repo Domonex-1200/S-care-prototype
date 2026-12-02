@@ -1,5 +1,7 @@
 package com.scare.app.analysis.squat
 
+import com.scare.app.analysis.common.RepetitionMotionThresholds
+
 data class SquatThresholds(
     val kneeTopMinDeg: Double,
     val kneeBottomMinDeg: Double,
@@ -9,7 +11,9 @@ data class SquatThresholds(
     val kneeAsymmetryGoodMaxDeg: Double,
     val kneeAsymmetryWarningMaxDeg: Double,
     val trunkShankGoodMaxDiffDeg: Double,
-    val trunkShankWarningMaxDiffDeg: Double
+    val trunkShankWarningMaxDiffDeg: Double,
+    val motion: RepetitionMotionThresholds? = null,
+    val heelLiftTravelRatio: Double? = null
 ) {
     companion object {
         val INITIAL = SquatThresholds(
@@ -22,6 +26,15 @@ data class SquatThresholds(
             kneeAsymmetryWarningMaxDeg = 15.0,
             trunkShankGoodMaxDiffDeg = 15.0,
             trunkShankWarningMaxDiffDeg = 25.0
+        )
+        val CAMERA_PILOT = INITIAL.copy(
+            kneeTopMinDeg = 150.0,
+            trunkShankGoodMaxDiffDeg = 30.0,
+            trunkShankWarningMaxDiffDeg = 45.0,
+            heelLiftTravelRatio = 0.035,
+            motion = RepetitionMotionThresholds(
+                minimumTravel = 0.12, maximumSupportDrift = 0.10, depthToleranceDeg = 12.0
+            )
         )
     }
 }

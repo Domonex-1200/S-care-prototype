@@ -19,6 +19,22 @@ class AppNavigationViewModelTest {
             assertFalse(app.isRecordsOpen); assertEquals(root, core.destination)
         }
     }
+    @Test fun `management replaces other app roots without creating an exercise session`() {
+        val core = ExerciseNavigationViewModel()
+        val app = AppNavigationViewModel()
+        assertTrue(app.openRecords(core))
+        assertTrue(app.openManagement(core))
+        assertTrue(app.isManagementOpen)
+        assertFalse(app.isRecordsOpen)
+        assertNull(core.sessionEntry)
+        assertTrue(app.openAiCoach(core))
+        assertFalse(app.isManagementOpen)
+        assertTrue(app.openManagement(core))
+        assertFalse(app.isAiCoachOpen)
+        assertTrue(app.openCoreRoot(core, ExerciseDestination.SELECTION))
+        assertFalse(app.isManagementOpen)
+    }
+
     @Test fun `detail setup and live sessions cannot be bypassed by any root API`() {
         val core = ExerciseNavigationViewModel()
         val app = AppNavigationViewModel()
@@ -27,6 +43,7 @@ class AppNavigationViewModelTest {
             val destination = core.destination
             val entry = core.sessionEntry
             assertFalse(app.openRecords(core))
+            assertFalse(app.openManagement(core))
             listOf(ExerciseDestination.HOME, ExerciseDestination.SELECTION, ExerciseDestination.MY).forEach {
                 assertFalse(app.openCoreRoot(core, it))
             }

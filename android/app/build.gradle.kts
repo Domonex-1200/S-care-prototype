@@ -9,6 +9,10 @@ val backendBaseUrl = providers.gradleProperty("SCARE_BACKEND_BASE_URL")
 val backendBaseUrlLiteral = backendBaseUrl.replace("\\", "\\\\").replace("\"", "\\\"")
     .replace("\r", "\\r").replace("\n", "\\n")
 
+val googleClientId = providers.gradleProperty("SCARE_GOOGLE_CLIENT_ID")
+    .orElse(providers.environmentVariable("SCARE_GOOGLE_CLIENT_ID")).getOrElse("").trim()
+require(googleClientId.isEmpty() || googleClientId.matches(Regex("[A-Za-z0-9-]+\\.apps\\.googleusercontent\\.com")))
+
 android {
     namespace = "com.scare.app"
     compileSdk {
@@ -19,10 +23,11 @@ android {
         applicationId = "com.scare.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 32
+        versionName = "3.8.19"
         buildConfigField("String", "SCARE_BACKEND_BASE_URL", "\"$backendBaseUrlLiteral\"")
 
+        buildConfigField("String", "SCARE_GOOGLE_CLIENT_ID", "\"$googleClientId\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -46,6 +51,9 @@ android {
 }
 
 dependencies {
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation(libs.gson)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

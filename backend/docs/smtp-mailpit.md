@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | `spring.profiles.active` | `SPRING_PROFILES_ACTIVE=h2,mailpit-demo` | 기본 `h2`; 시연은 DB 프로필을 함께 지정 |
 | `scare.email-verification.code-lifetime` | `EMAIL_CODE_LIFETIME=5m` | 모두 5분 |
-| `scare.email-verification.resend-cooldown` | `EMAIL_RESEND_COOLDOWN=60s` | 60초; 기본 개발 모드에서는 적용하지 않음 |
+| `scare.email-verification.resend-cooldown` | `EMAIL_RESEND_COOLDOWN=30s` | 기본 30초, 메일 발송 프로필에서 적용 |
 | `scare.email-verification.resend-cooldown-enabled` | `SCARE_EMAILVERIFICATION_RESENDCOOLDOWNENABLED=true` | 기본 false / 시연 true |
 | `scare.mailpit.host` | `MAILPIT_HOST=127.0.0.1` | JAR: `127.0.0.1`, 컨테이너: `mailpit`만 허용 |
 
@@ -47,7 +47,7 @@ ss -ltn '( sport = :1025 or sport = :8025 )'
 curl --fail http://127.0.0.1:8025/readyz
 
 SPRING_PROFILES_ACTIVE=h2,mailpit-demo \
-MAILPIT_HOST=127.0.0.1 EMAIL_CODE_LIFETIME=5m EMAIL_RESEND_COOLDOWN=60s \
+MAILPIT_HOST=127.0.0.1 EMAIL_CODE_LIFETIME=5m EMAIL_RESEND_COOLDOWN=30s \
 java -jar build/libs/backend-0.0.1-SNAPSHOT.jar
 ```
 
@@ -98,7 +98,7 @@ services:
       SPRING_PROFILES_ACTIVE: postgresql,mailpit-demo
       MAILPIT_HOST: mailpit
       EMAIL_CODE_LIFETIME: 5m
-      EMAIL_RESEND_COOLDOWN: 60s
+      EMAIL_RESEND_COOLDOWN: 30s
       # 기존 DB/JWT 비밀 주입은 유지
     networks:
       - default  # 기존 API/DB 연결 네트워크를 실제 구성에 맞게 유지

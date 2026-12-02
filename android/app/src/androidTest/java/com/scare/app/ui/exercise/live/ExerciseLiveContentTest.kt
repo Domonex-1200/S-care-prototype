@@ -24,6 +24,7 @@ import com.scare.app.presentation.exercise.squat.SquatExerciseUiState
 import com.scare.app.presentation.exercise.lunge.LungeExerciseUiState
 import com.scare.app.presentation.exercise.pushup.PushUpExerciseUiState
 import com.scare.app.presentation.exercise.session.WorkoutUserEvent
+import com.scare.app.presentation.exercise.session.WorkoutDiagnostics
 import com.scare.app.session.*
 import com.scare.app.ui.exercise.squat.SquatExerciseScreen
 import com.scare.app.ui.exercise.lunge.LungeExerciseScreen
@@ -109,6 +110,31 @@ class ExerciseLiveContentTest {
             }
             compose.runOnIdle { assertEquals(allowed.toSet(), clicks.toSet()); assertEquals(allowed.size, clicks.size) }
         }
+    }
+
+    @Test fun liveDiagnosticsShowsLocalSnapshotAtLargeFontSize() {
+        val report = WorkoutDiagnostics(ExerciseType.SQUAT, null)
+            .snapshot(WorkoutSessionProgress.MEASURING, CameraView.SIDE, repetitions = 4)
+        compose.setContent {
+            ScareTheme {
+                val density = LocalDensity.current
+                CompositionLocalProvider(
+                    LocalDensity provides Density(density.density, 2f),
+                    LocalWorkoutDiagnostics provides { report }
+                ) {
+                    SquatExerciseScreen(
+                        SquatExerciseUiState(session = state().copy(progress = WorkoutSessionProgress.MEASURING)),
+                        onEvent = {}, modifier = Modifier.width(320.dp), cameraContent = { Box(it) }
+                    )
+                }
+            }
+        }
+        compose.onNodeWithTag("measurement_diagnostics").revealLiveElement().performClick()
+        compose.onNodeWithTag("measurement_diagnostics_report").assertTextContains("인정 횟수 4회", substring = true)
+        compose.onNodeWithTag("measurement_manual_attempts").performScrollTo().performTextInput("6")
+        compose.onNodeWithTag("measurement_attempt_comparison").assertTextContains("차이 2회", substring = true)
+        compose.onNodeWithText("닫기").performClick()
+        compose.onNodeWithTag("measurement_diagnostics_report").assertDoesNotExist()
     }
 
     @Test fun preparingAndPausedMaskFeedbackEvenWhenTrackingAndRawCountRemainStale() {

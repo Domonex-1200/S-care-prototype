@@ -83,7 +83,7 @@ class MyScreenTest {
             "내 프로필", "로그인 후 계정 정보 표시", "개인 데이터는 로그인 이후 연결될 예정입니다.").forEach {
             compose.onNodeWithText(it).assertExists()
         }
-        listOf("사용자 정보", "신체 정보", "목표 설정", "앱 설정").forEach { compose.onNodeWithText(it).assertExists() }
+        listOf("사용자 정보", "목표 설정", "앱 설정").forEach { compose.onNodeWithText(it).assertExists() }
         (menus.map { "my_menu_$it" } + "my_logout").forEach {
             compose.onNodeWithTag(it).performScrollTo().assertIsDisplayed().assertIsNotEnabled()
                 .assertHeightIsAtLeast(48.dp).performTouchInput { click() }

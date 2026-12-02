@@ -154,25 +154,10 @@ public final class AiPlusFeedback {
             String advice = row.path("message").asString();
             if (e == null || !(kind.equals("STRENGTH") ? e.status() == MET : e.status() == NOT_MET)
                     || !AdvicePolicy.accepts(advice, e)) continue;
-            if (used.add(e.evidenceId())) safe.add(new Feedback(kind, List.of(e.evidenceId()), factual(e) + " " + advice));
+            if (used.add(e.evidenceId())) safe.add(new Feedback(kind, List.of(e.evidenceId()), advice));
         }
         check(!safe.isEmpty());
-        return new Result(State.READY, "측정된 관측값의 서버 판정을 확인해 주세요.", List.copyOf(safe));
-    }
-    private String factual(PilotPoseScorer.Evidence e) {
-        String scope = e.setNumber() + "세트" + (e.repetitionNumber() == null ? " 측정된 유효 구간" : " " + e.repetitionNumber() + "회차 " + (e.sample().equals("end") ? "종료 자세" : "최저점"));
-        String value = e.observedRangeDeg() == null ? e.observedDeg() + "°"
-                : e.observedRangeDeg().min() + "~" + e.observedRangeDeg().max() + "°";
-        String label = switch (e.metric()) {
-            case "KNEE", "LEFT_KNEE", "RIGHT_KNEE", "FRONT_KNEE" -> "무릎 각도";
-            case "HIP" -> "고관절 각도";
-            case "ELBOW" -> "팔꿈치 각도";
-            case "BODY_ALIGNMENT" -> "몸통 정렬 각도";
-            case "TRUNK_INCLINATION" -> "상체 기울기";
-            case "TRUNK_MINUS_SHANK" -> "상체와 정강이 기울기 차이";
-            default -> throw new IllegalArgumentException("Unknown scored metric");
-        };
-        return scope + " " + label + " " + value + ": " + (e.status() == MET ? "시험용 목표 범위 충족" : "시험용 목표 범위 미달") + ".";
+        return new Result(State.READY, "다음 운동에서 한 가지씩 가볍게 시도해 보세요.", List.copyOf(safe));
     }
     private static void exactKeys(JsonNode node, String... names) {
         check(node.isObject() && node.size() == names.length);

@@ -55,13 +55,15 @@ class LungeExerciseViewModel(
         goal: RepetitionWorkoutGoal,
         clock: SessionClock,
         poseQualityThresholds: PoseQualityThresholds,
-        thresholds: LungeThresholds = LungeThresholds.INITIAL, preparationDelayMs: Long? = null
+        thresholds: LungeThresholds = LungeThresholds.INITIAL, preparationDelayMs: Long? = null, recoveryDelayMs: Long? = preparationDelayMs,
+        guideCameraView: Boolean = false
     ) {
         check(!isClosed)
         require(goal.exerciseType == ExerciseType.LUNGE)
         checkSessionCanBeReplaced()
         runtime?.close()
-        runtime = WorkoutSessionRuntime(goal, clock, RepetitionAnalyzerBinding.lunge(poseQualityThresholds, thresholds), preparationDelayMs)
+        runtime = WorkoutSessionRuntime(goal, clock, RepetitionAnalyzerBinding.lunge(poseQualityThresholds, thresholds),
+            preparationDelayMs, recoveryDelayMs, poseQualityThresholds.takeIf { guideCameraView })
         lastSessionTransition = null
         uiState = LungeExerciseUiState(session = runtime?.snapshot())
     }
@@ -69,6 +71,8 @@ class LungeExerciseViewModel(
     /** Captures the original session/segment before asynchronous inference. */
     fun capturePoseInput(timestampMs: Long): PoseInputToken? =
         if (isClosed) null else runtime?.captureInput(timestampMs)
+
+    internal fun diagnosticSnapshot() = runtime?.diagnosticSnapshot()
 
     fun onSourcedPoseFrame(frame: PoseFrame, token: PoseInputToken?) {
         if (isClosed) return

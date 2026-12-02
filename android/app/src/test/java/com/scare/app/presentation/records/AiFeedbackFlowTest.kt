@@ -47,6 +47,52 @@ class AiFeedbackFlowTest {
         assertTrue(vm.state.value.evaluation!!.feedback.single().message.contains("90°"))
         vm.leave()
     }
+
+    @Test fun resultShowsReferenceScoreEvenWhenConsentIsUnavailable() = runBlocking {
+        val transport = object : UserApiTransport {
+            override fun getMe(token: String) = error("unused")
+            override fun getAiConsent(token: String) = ApiResponse(503, "")
+        }
+        var posts = 0
+        val repository = repo(transport, ApiTransport { method, _, _, _, _ ->
+            if (method == "POST") posts++
+            evaluation("CONSENT_REQUIRED").let { response ->
+                ApiResponse(200, response.body.replace("\"NOT_SCORED\",\"score\":null", "\"UNAPPROVED_PILOT\",\"score\":91"))
+            }
+        })
+        val vm = AiFeedbackViewModel(repository, this, 1)
+        vm.open(17, generateOnCompletion = true)
+        waitUntil { !vm.state.value.loading }
+        assertEquals(91, vm.state.value.evaluation?.pilotScore)
+        assertEquals(0, posts)
+        vm.leave()
+    }
+
+    @Test fun completedWorkoutShowsMeasuredRepScoresAndAutomaticallyRequestsConsentedFeedback() = runBlocking {
+        val set = """"sets":[{"setNumber":1,"acceptedRepetitions":3,"evaluatedRepetitions":2,"score":85,
+            "evaluatedRepetitionNumbers":[1,2],"repetitionScores":[{"repetitionNumber":1,"score":100},{"repetitionNumber":2,"score":70}],
+            "evidence":[{"evidenceId":"s1-r2-lowest-KNEE","repetitionNumber":2,"sample":"lowest","metric":"KNEE",
+              "observedDeg":118,"status":"NOT_MET","score":40,"referenceMinDeg":65,"referenceMaxDeg":100}]}]"""
+        var posts = 0
+        val repository = repo(users(true), ApiTransport { method, _, _, _, _ ->
+            if (method == "POST") {
+                posts++
+                evaluation("QUEUED")
+            } else {
+                val response = evaluation(if (posts == 0) "CONSENT_REQUIRED" else "READY")
+                ApiResponse(200, response.body.trimEnd().dropLast(1) + "," + set + "}")
+            }
+        })
+        val vm = AiFeedbackViewModel(repository, this, 1)
+        vm.open(17, generateOnCompletion = true)
+        waitUntil { !vm.state.value.loading }
+        assertEquals(1, posts)
+        val result = checkNotNull(vm.state.value.evaluation)
+        assertEquals("READY", result.aiStatus)
+        assertEquals(mapOf(1 to 100.0, 2 to 70.0), result.sets.single().repetitionScores)
+        assertEquals(100.0, result.sets.single().evidence.single().referenceMaxDeg)
+        vm.leave()
+    }
     @Test fun revocationRemainsAvailableDuringPollingAndClearsFeedback() = runBlocking {
         var revoked = false
         val vm = AiFeedbackViewModel(repo(users(true) { revoked = !it }, ApiTransport { _, _, _, _, _ -> evaluation("RUNNING") }), this, 10)

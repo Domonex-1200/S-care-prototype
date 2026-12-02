@@ -117,4 +117,6 @@ private fun PoseAngle.label() = when (this) {
     PoseAngle.SHANK_INCLINATION -> R.string.pose_angle_shank
     PoseAngle.ELBOW -> R.string.pose_angle_elbow
     PoseAngle.BODY_ALIGNMENT -> R.string.pose_angle_body
+    PoseAngle.FRONT_KNEE_INWARD -> R.string.pose_angle_front_inward
+    PoseAngle.FRONT_KNEE_DIFFERENCE -> R.string.pose_angle_front_difference
 }

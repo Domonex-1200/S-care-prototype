@@ -18,7 +18,7 @@ public class SmtpDeliveryConfiguration {
     public EmailCodeDelivery realSmtpEmailCodeDelivery(JavaMailSender sender,
             @Value("${scare.mail.from}") String from) {
         if (from.isBlank()) throw new IllegalArgumentException("SMTP_FROM is required");
-        return (email, code, lifetime) -> {
+        return PasswordRecoveryEmail.withRecovery((email, code, lifetime) -> {
             var message = new SimpleMailMessage();
             message.setFrom(from);
             message.setTo(email);
@@ -30,6 +30,6 @@ public class SmtpDeliveryConfiguration {
             } catch (MailException exception) {
                 throw new ApiException(ErrorCode.EMAIL_DELIVERY_FAILED);
             }
-        };
+        }, sender, from);
     }
 }

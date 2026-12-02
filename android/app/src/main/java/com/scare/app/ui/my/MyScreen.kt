@@ -24,7 +24,7 @@ import com.scare.app.ui.theme.*
 /** Profile card slot preserves standalone fixtures. Only injected user-info/logout actions are enabled; standalone fixtures remain disabled. */
 @Composable
 fun MyScreen(onHome: () -> Unit, onExercises: () -> Unit, modifier: Modifier = Modifier, onOpenRecords: (() -> Unit)? = null, profileContent: (@Composable () -> Unit)? = null, onEditProfile: (() -> Unit)? = null, onLogout: (() -> Unit)? = null, onChangePassword: (() -> Unit)? = null, onWithdraw: (() -> Unit)? = null,
-    onBody: (() -> Unit)? = null, onGoals: (() -> Unit)? = null, onSettings: (() -> Unit)? = null) {
+    onGoals: (() -> Unit)? = null, onSettings: (() -> Unit)? = null) {
     Surface(modifier, color = ScareBackground) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 22.dp)) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -59,11 +59,10 @@ fun MyScreen(onHome: () -> Unit, onExercises: () -> Unit, modifier: Modifier = M
                     style = ScareHeadingMedium.copy(fontSize = 17.sp, lineHeight = 23.8.sp))
                 listOf(
                     Triple(R.string.my_user_title, R.string.my_user_subtitle, "user"),
-                    Triple(R.string.my_body_title, R.string.my_body_subtitle, "body"),
                     Triple(R.string.my_goal_title, R.string.my_goal_subtitle, "goal"),
                     Triple(R.string.my_settings_title, R.string.my_settings_subtitle, "settings")
                 ).forEach { (title, subtitle, tag) ->
-                    val action = when (tag) { "user" -> onEditProfile; "body" -> onBody; "goal" -> onGoals; else -> onSettings }
+                    val action = when (tag) { "user" -> onEditProfile; "goal" -> onGoals; else -> onSettings }
                     ProfileMenuRow(stringResource(title), stringResource(subtitle), enabled = action != null,
                         onClick = { action?.invoke() }, modifier = Modifier.testTag("my_menu_$tag"))
                 }

@@ -38,6 +38,7 @@ class PasswordChangeRequest(val currentPassword: String, val newPassword: String
 
 fun interface UserApiTransport {
     fun getMe(token: String): ApiResponse
+    fun linkGoogle(token: String, body: String): ApiResponse = throw UnsupportedOperationException()
     fun getAiConsent(token: String): ApiResponse = throw UnsupportedOperationException()
     fun putAiConsent(token: String, body: String): ApiResponse = throw UnsupportedOperationException()
     fun patchMe(token: String, body: String): ApiResponse =
@@ -46,9 +47,15 @@ fun interface UserApiTransport {
         throw UnsupportedOperationException("Password changes are not configured")
     fun withdraw(token: String): ApiResponse =
         throw UnsupportedOperationException("Account withdrawal is not configured")
+    fun profilePhoto(method: String, token: String, body: String?): ApiResponse =
+        throw UnsupportedOperationException("Profile photos are not configured")
+    fun mealDiary(method: String, suffix: String, token: String, body: String?): ApiResponse =
+        throw UnsupportedOperationException("Meal diary is not configured")
+    fun bodyMeasurements(method: String, suffix: String, token: String, body: String?): ApiResponse =
+        throw UnsupportedOperationException("Body measurements are not configured")
 }
 
-/** Only authenticated profile GET/PATCH, password PATCH and account DELETE. Record and public Auth guards remain unchanged. */
+/** Dedicated transport for the signed-in user's resources. */
 class UserHttpsTransport(baseUrl: String, private val connectTimeoutMs: Int = 15_000,
     private val readTimeoutMs: Int = 15_000,
     private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
@@ -58,17 +65,37 @@ class UserHttpsTransport(baseUrl: String, private val connectTimeoutMs: Int = 15
         require(connectTimeoutMs > 0 && readTimeoutMs > 0)
     }
     override fun getMe(token: String): ApiResponse = execute("GET", "/api/v1/users/me", token, null)
+    override fun linkGoogle(token: String, body: String) = execute("POST", "/api/v1/users/me/google", token, body)
     override fun getAiConsent(token: String): ApiResponse = execute("GET", "/api/v1/users/me/ai-feedback-consent", token, null)
     override fun putAiConsent(token: String, body: String): ApiResponse = execute("PUT", "/api/v1/users/me/ai-feedback-consent", token, body)
     override fun patchMe(token: String, body: String): ApiResponse = execute("PATCH", "/api/v1/users/me", token, body)
     override fun changePassword(token: String, body: String): ApiResponse =
         execute("PATCH", "/api/v1/users/me/password", token, body)
     override fun withdraw(token: String): ApiResponse = execute("DELETE", "/api/v1/users/me", token, null)
+    override fun profilePhoto(method: String, token: String, body: String?): ApiResponse =
+        execute(method, "/api/v1/users/me/profile-photo", token, body)
+    override fun mealDiary(method: String, suffix: String, token: String, body: String?): ApiResponse {
+        require(suffix.isEmpty() && method in setOf("GET", "PUT") || suffix == "/import" && method == "POST")
+        return execute(method, "/api/v1/users/me/meal-diary$suffix", token, body)
+    }
+    override fun bodyMeasurements(method: String, suffix: String, token: String, body: String?): ApiResponse {
+        require(when (suffix) {
+            "" -> method == "GET" || method == "POST"
+            "/import" -> method == "POST"
+            else -> bodyMeasurementDate.matches(suffix) && (method == "PUT" || method == "DELETE")
+        })
+        return execute(method, "/api/v1/users/me/body-measurements$suffix", token, body)
+    }
     private fun execute(method: String, path: String, token: String, body: String?): ApiResponse {
         require(path == "/api/v1/users/me" && method in setOf("GET", "PATCH", "DELETE") ||
+            path == "/api/v1/users/me/meal-diary" && method in setOf("GET", "PUT") ||
+            path == "/api/v1/users/me/meal-diary/import" && method == "POST" ||
+            path == "/api/v1/users/me/google" && method == "POST" ||
             path == "/api/v1/users/me/password" && method == "PATCH" ||
-            path == "/api/v1/users/me/ai-feedback-consent" && method in setOf("GET", "PUT"))
-        require((method in setOf("PATCH", "PUT")) == (body != null))
+            path == "/api/v1/users/me/profile-photo" && method in setOf("GET", "PUT", "DELETE") ||
+            path == "/api/v1/users/me/ai-feedback-consent" && method in setOf("GET", "PUT") ||
+            path.startsWith("/api/v1/users/me/body-measurements"))
+        require((method in setOf("PATCH", "PUT", "POST")) == (body != null))
         require(token.isNotBlank() && token.none { it == '\r' || it == '\n' })
         val connection = connectionFactory(base.resolve(path).toURL())
         try {
@@ -101,10 +128,14 @@ class UserHttpsTransport(baseUrl: String, private val connectTimeoutMs: Int = 15
             return ApiResponse(status, text)
         } finally { connection.disconnect() }
     }
+
+    private val bodyMeasurementDate = Regex("/[0-9]{4}-[0-9]{2}-[0-9]{2}")
 }
 
 class UserApi(private val transport: UserApiTransport) {
     private val gson = com.google.gson.Gson()
+    fun linkGoogle(token: String, idToken: String): ApiResponse =
+        transport.linkGoogle(token, gson.toJson(mapOf("idToken" to idToken)))
     fun patchMe(token: String, request: ProfileUpdateRequest): ApiResponse = transport.patchMe(token, gson.toJson(request))
     fun changePassword(token: String, request: PasswordChangeRequest): ApiResponse = transport.changePassword(token, gson.toJson(request))
     fun withdraw(token: String): ApiResponse = transport.withdraw(token)

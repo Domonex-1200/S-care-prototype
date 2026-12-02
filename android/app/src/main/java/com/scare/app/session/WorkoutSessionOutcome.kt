@@ -6,6 +6,7 @@ import java.time.Instant
 enum class WorkoutEndReason {
     GOAL_COMPLETED,
     PARTIAL_RECORD_SAVED,
+    REST_EXIT,
     RECORD_DISCARDED
 }
 
@@ -22,7 +23,8 @@ data class WorkoutSessionOutcome internal constructor(
     val durationMs: Long,
     val candidateId: String? = null,
     val savedRequestId: String? = null,
-    val poseMeasurements: List<RepetitionPoseMeasurement> = emptyList()
+    val poseMeasurements: List<RepetitionPoseMeasurement> = emptyList(),
+    val timing: WorkoutPhaseTiming? = null
 ) {
     val totalRepetitions: Int
         get() = completedSetRepetitions.sum() + currentSetRepetitions

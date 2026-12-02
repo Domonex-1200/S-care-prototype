@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("scare.email-verification")
 public record EmailVerificationProperties(
         @DefaultValue("5m") Duration codeLifetime,
-        @DefaultValue("60s") Duration resendCooldown,
+        @DefaultValue("30s") Duration resendCooldown,
         @DefaultValue("false") boolean resendCooldownEnabled) {
     public EmailVerificationProperties {
         requirePositive("code-lifetime", codeLifetime);

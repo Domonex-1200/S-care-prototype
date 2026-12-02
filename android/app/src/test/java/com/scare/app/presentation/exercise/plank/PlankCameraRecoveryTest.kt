@@ -25,6 +25,8 @@ class PlankCameraRecoveryTest {
     @Test fun `incorrect position pauses hold and recovery cannot bridge the missing interval`() {
         runtime.onUserEvent(START); prepare(); clock.now += 1000; feed()
         clock.now += 1000; feed(error = true)
+        assertEquals(WorkoutSessionProgress.MEASURING, runtime.snapshot().progress)
+        clock.now += 400; feed(error = true)
         assertEquals(WorkoutSessionProgress.PREPARING, runtime.snapshot().progress)
         assertEquals(1000L, runtime.snapshot().acceptedHoldDurationMs)
         clock.now += 1000; prepare()

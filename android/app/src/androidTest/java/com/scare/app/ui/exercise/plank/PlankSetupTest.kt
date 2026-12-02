@@ -74,10 +74,9 @@ class PlankSetupTest {
         directory.mkdirs()
         File(directory, name).outputStream().use { check(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
     }
-    @Test fun defaultSetupAndUnavailablePresetsCustomBackAndInvalidStartAllocateNothing() {
+    @Test fun defaultSetupHidesDifficultyAndInvalidStartAllocatesNothing() {
         show(); enterSetup(); noResources()
-        compose.onNodeWithText("기본").assertIsSelected().assertIsEnabled()
-        listOf("쉬움", "엄격").forEach { compose.onNodeWithText(it).assertIsNotEnabled().performTouchInput { click() } }
+        listOf("쉬움", "기본", "엄격").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithContentDescription("목표 유지 시간").assertTextContains("30")
         compose.onNodeWithContentDescription("목표 세트").assertTextContains("3")
         compose.runOnIdle {
@@ -86,14 +85,6 @@ class PlankSetupTest {
         }
         compose.onNodeWithContentDescription("목표 유지 시간").performScrollTo().performTextReplacement("45")
         compose.onNodeWithContentDescription("목표 유지 시간").performImeAction()
-        compose.onNodeWithTag("plank_open_custom").performScrollTo().performClick()
-        compose.onNodeWithTag("plank_custom_apply").performScrollTo().assertIsNotEnabled()
-        noResources()
-        compose.onNodeWithText("고급 판독 기준").performScrollTo()
-        screenshot("plank_custom", "plank-custom-criteria.png")
-        Espresso.pressBack()
-        compose.onNodeWithContentDescription("목표 유지 시간").performScrollTo().assertTextContains("45")
-        compose.onNodeWithText("기본").performScrollTo().assertIsSelected()
         compose.onNodeWithContentDescription("목표 유지 시간").performScrollTo().performTextReplacement("0")
         compose.onNodeWithContentDescription("목표 유지 시간").performImeAction()
         compose.onNodeWithTag("plank_setup_start").performScrollTo().assertIsNotEnabled()
@@ -115,7 +106,7 @@ class PlankSetupTest {
         compose.runOnIdle {
             val active = checkNotNull(vm)
             assertEquals(1, owners); assertEquals(1, mounts)
-            assertEquals(PlankThresholds.INITIAL, active.uiState.session?.config?.thresholds)
+            assertEquals(PlankThresholds.CAMERA_PILOT, active.uiState.session?.config?.thresholds)
             assertFalse(app.openRecords(navigation))
             feed(active, 1000)
             val completing = active.capturePoseInput(2000)
@@ -157,22 +148,20 @@ class PlankSetupTest {
         }
         screenshot("exercise_result", "plank-result.png")
     }
-    @Test fun setupSmallViewportDoubleFontKeepsFieldsPresetsCustomAndStartReachable() {
+    @Test fun setupSmallViewportDoubleFontKeepsFieldsAndStartReachable() {
         val draft = mutableStateOf(PlankSetupDraft())
         compose.setContent { ScareTheme {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
                 PlankSetupScreen(draft.value, { draft.value = draft.value.copy(holdSeconds = it) },
                     { draft.value = draft.value.copy(sets = it) }, { draft.value = draft.value.adjustHold(it) },
-                    { draft.value = draft.value.adjustSets(it) }, {}, {}, {},
+                    { draft.value = draft.value.adjustSets(it) }, {}, {},
                     Modifier.width(320.dp).height(500.dp).testTag("plank_setup_small"))
             }
         } }
         listOf("목표 유지 시간", "목표 세트").forEach {
             compose.onNodeWithContentDescription(it).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         }
-        compose.onNodeWithText("기본").performScrollTo().assertIsDisplayed().assertIsSelected()
-        compose.onNodeWithTag("plank_open_custom").performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         compose.onNodeWithTag("plank_setup_start").performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         screenshot("plank_setup_small", "plank-setup-large-font.png")
     }

@@ -96,6 +96,7 @@ class ServiceTransactionTests {
 
     @Test
     void verificationLoggingRunsAfterPersistenceContextAndTransactionAreReleased() {
+        String unregisteredEmail = UUID.randomUUID() + "@example.com";
         Logger logger = (Logger) LoggerFactory.getLogger(AuthService.class);
         List<Boolean> activeTransactions = new ArrayList<>();
         List<Boolean> boundContexts = new ArrayList<>();
@@ -109,10 +110,10 @@ class ServiceTransactionTests {
         appender.start();
         logger.addAppender(appender);
         try {
-            authService.sendCode(new EmailSendCodeRequest(user.getEmail()));
+            authService.sendCode(new EmailSendCodeRequest(unregisteredEmail));
             assertEquals(List.of(false), activeTransactions);
             assertEquals(List.of(false), boundContexts);
-            assertTrue(verifications.findFirstByEmailOrderByIdDesc(user.getEmail()).isPresent());
+            assertTrue(verifications.findFirstByEmailOrderByIdDesc(unregisteredEmail).isPresent());
         } finally {
             logger.detachAppender(appender);
             appender.stop();

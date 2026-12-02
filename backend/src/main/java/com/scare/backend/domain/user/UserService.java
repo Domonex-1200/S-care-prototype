@@ -17,16 +17,39 @@ public class UserService {
     private final RefreshTokenRepository refreshTokens;
     private final BCryptPasswordEncoder encoder;
     private final com.scare.backend.domain.posefeedback.AiConsentService aiConsents;
+    private final BodyMeasurementRepository bodyMeasurements;
+    private final MealDiaryRepository mealDiaries;
+    private final ProfilePhotoRepository profilePhotos;
 
-    public UserService(UserRepository users, RefreshTokenRepository refreshTokens, BCryptPasswordEncoder encoder, com.scare.backend.domain.posefeedback.AiConsentService aiConsents) {
+    public UserService(UserRepository users, RefreshTokenRepository refreshTokens, BCryptPasswordEncoder encoder,
+                       com.scare.backend.domain.posefeedback.AiConsentService aiConsents,
+                       BodyMeasurementRepository bodyMeasurements, MealDiaryRepository mealDiaries,
+                       ProfilePhotoRepository profilePhotos) {
         this.users = users;
         this.refreshTokens = refreshTokens;
         this.encoder = encoder;
         this.aiConsents = aiConsents;
+        this.bodyMeasurements = bodyMeasurements;
+        this.mealDiaries = mealDiaries;
+        this.profilePhotos = profilePhotos;
     }
 
     public UserProfileResponse getMe(JwtPrincipal principal) {
         return UserProfileResponse.from(currentUser(principal));
+    }
+
+    java.util.Optional<String> getProfilePhoto(JwtPrincipal principal) {
+        return profilePhotos.findById(currentUser(principal).getId()).map(ProfilePhoto::imageBase64);
+    }
+
+    @Transactional
+    void saveProfilePhoto(JwtPrincipal principal, String imageBase64) {
+        profilePhotos.save(new ProfilePhoto(currentUserForWrite(principal).getId(), imageBase64));
+    }
+
+    @Transactional
+    void removeProfilePhoto(JwtPrincipal principal) {
+        profilePhotos.deleteById(currentUserForWrite(principal).getId());
     }
 
     @Transactional
@@ -55,18 +78,32 @@ public class UserService {
 
     @Transactional
     public void withdraw(JwtPrincipal principal) {
-        UserEntity user = currentUser(principal);
+        UserEntity user = currentUserForWrite(principal);
         aiConsents.update(principal, false, null);
+        bodyMeasurements.deleteAllForUser(user.getId());
+        mealDiaries.deleteById(user.getId());
+        profilePhotos.deleteById(user.getId());
         user.withdraw();
         refreshTokens.deleteAllByUserId(user.getId());
     }
 
-    private UserEntity currentUser(JwtPrincipal principal) {
+    UserEntity currentUser(JwtPrincipal principal) {
+        return checkActive(users.findById(requireId(principal)));
+    }
+
+    UserEntity currentUserForWrite(JwtPrincipal principal) {
+        return checkActive(users.findForWrite(requireId(principal)));
+    }
+
+    private static long requireId(JwtPrincipal principal) {
         if (principal == null || principal.userId() == null) {
             throw new ApiException(ErrorCode.AUTH_REQUIRED);
         }
-        UserEntity user = users.findById(principal.userId())
-                .orElseThrow(() -> new ApiException(ErrorCode.AUTH_INVALID_CREDENTIALS));
+        return principal.userId();
+    }
+
+    private static UserEntity checkActive(java.util.Optional<UserEntity> found) {
+        UserEntity user = found.orElseThrow(() -> new ApiException(ErrorCode.AUTH_INVALID_CREDENTIALS));
         if (user.getStatus() == UserStatus.WITHDRAWN) {
             throw new ApiException(ErrorCode.USER_WITHDRAWN, "Withdrawn users cannot access user APIs.");
         }

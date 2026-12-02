@@ -13,11 +13,14 @@ import kotlinx.coroutines.launch
 
 enum class MyProfileStatus { LOADING, CONTENT, ERROR, UNAUTHENTICATED }
 data class MyProfileUiState(val status: MyProfileStatus = MyProfileStatus.LOADING,
-    val profile: UserProfileResponse? = null, val authRevision: Long = 0, val edit: ProfileEditState? = null)
+    val profile: UserProfileResponse? = null, val authRevision: Long = 0, val edit: ProfileEditState? = null,
+    val linkingGoogle: Boolean = false, val googleLinkFailure: Int? = null)
 
 /** Owns canonical profile and an independent edit draft. Auth notifications remain token-free. */
 class MyProfileViewModel(private val repository: UserProfileRepository,
-    val authRevision: StateFlow<Long>, private val requestScope: CoroutineScope? = null) : ViewModel() {
+    val authRevision: StateFlow<Long>, private val requestScope: CoroutineScope? = null,
+    internal val bodyMeasurements: BodyMeasurementRepository? = null,
+    internal val mealDiary: MealDiaryRepository? = null) : ViewModel() {
     private val mutable = MutableStateFlow(MyProfileUiState(authRevision = authRevision.value))
     val state = mutable.asStateFlow()
     private var editBase: UserProfileResponse? = null
@@ -69,6 +72,25 @@ class MyProfileViewModel(private val repository: UserProfileRepository,
                 (result as? UserProfileReadResult.Content)?.profile, revision)
         }
     }
+    fun linkGoogle(idToken: String) {
+        val base = state.value.profile ?: return
+        val revision = authRevision.value
+        if (!entered || request?.isActive == true || state.value.authRevision != revision) return
+        val current = ++generation
+        mutable.value = state.value.copy(linkingGoogle = true, googleLinkFailure = null)
+        request = (requestScope ?: viewModelScope).launch {
+            val result = repository.linkGoogle(idToken)
+            if (!entered || current != generation || revision != authRevision.value) return@launch
+            if (result is UserProfileReadResult.Content && result.profile.id == base.id &&
+                result.profile.provider == com.scare.app.data.remote.ProfileProvider.GOOGLE) {
+                mutable.value = state.value.copy(profile = result.profile, linkingGoogle = false)
+            } else {
+                mutable.value = state.value.copy(linkingGoogle = false,
+                    googleLinkFailure = (result as? UserProfileReadResult.Rejected)?.status ?: 0)
+            }
+        }
+    }
+
     fun beginEdit() {
         beginEditing(false)
     }
@@ -76,7 +98,7 @@ class MyProfileViewModel(private val repository: UserProfileRepository,
         beginEditing(true)
     }
     private fun beginEditing(bodyOnly: Boolean) {
-        if (!entered || state.value.status != MyProfileStatus.CONTENT || state.value.edit != null ||
+        if (!entered || state.value.status != MyProfileStatus.CONTENT || state.value.edit != null || state.value.linkingGoogle ||
             state.value.authRevision != authRevision.value) return
         val profile = state.value.profile ?: return
         generation++; request?.cancel(); request = null

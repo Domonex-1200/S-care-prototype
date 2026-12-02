@@ -36,7 +36,7 @@
 | 설정 | 시연 적용값 |
 | --- | --- |
 | `scare.email-verification.code-lifetime` / `EMAIL_CODE_LIFETIME` | `5m` |
-| `scare.email-verification.resend-cooldown` / `EMAIL_RESEND_COOLDOWN` | `60s` |
+| `scare.email-verification.resend-cooldown` / `EMAIL_RESEND_COOLDOWN` | `30s` |
 | `scare.email-verification.resend-cooldown-enabled` | true (기본 개발은 false) |
 | `scare.mailpit.host` / `MAILPIT_HOST` | JAR `127.0.0.1`, Compose app `mailpit` |
 | SMTP 포트 / connect·read·write timeout | 1025 / 각각 3000ms |

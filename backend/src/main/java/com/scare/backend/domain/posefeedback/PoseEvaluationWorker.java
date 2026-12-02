@@ -105,7 +105,7 @@ public class PoseEvaluationWorker {
         PilotPoseScorer.Result score;
         try {
             score = !pilot ? null : row.resultJson == null ? new PilotPoseScorer().evaluate(
-                    PoseMeasurements.parse(request.poseMeasurements().toString(), request.exerciseType()), request.sessionDetails())
+                    ReferencePoseAnalysis.measurements(request), request.sessionDetails())
                     : mapper.readValue(row.resultJson, PilotPoseScorer.Result.class);
         } catch (IllegalArgumentException e) { row.status = "FAILED"; return null; }
         row.resultJson = score == null ? null : mapper.writeValueAsString(score);

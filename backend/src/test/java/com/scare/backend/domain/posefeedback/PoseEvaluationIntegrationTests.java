@@ -146,7 +146,8 @@ class PoseEvaluationIntegrationTests {
                 assertEquals("READY", completed.path("evaluationStatus").asString());
                 assertEquals("READY", completed.path("aiStatus").asString()); assertEquals(99, completed.path("score").intValue());
                 String advice = completed.path("feedback").path(0).path("message").asString();
-                assertTrue(advice.contains("2세트 3회차"), advice); assertTrue(advice.contains("무릎"), advice); assertTrue(advice.endsWith("편안한 범위에서 무릎을 조금 더 굽혀 주세요."), advice);
+                assertEquals("s2-r3-lowest-KNEE", completed.path("feedback").path(0).path("evidenceIds").path(0).asString());
+                assertEquals("편안한 범위에서 무릎을 조금 더 굽혀 주세요.", advice);
                 assertEquals(before + 1, AI_CALLS.get());
                 try {
                     for (String mode : List.of("timeout", "auth", "opposite", "invalid")) {
